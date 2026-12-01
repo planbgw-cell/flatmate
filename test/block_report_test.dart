@@ -85,6 +85,10 @@ void main() {
         tester.widget<FilledButton>(find.byKey(const ValueKey('report-submit')));
     expect(submit().onPressed, isNull);
     expect(find.text('사기 의심'), findsOneWidget);
+    expect(find.text('스팸·홍보'), findsOneWidget);
+    expect(find.text('욕설·비방'), findsOneWidget);
+    expect(find.text('부적절한 콘텐츠'), findsOneWidget);
+    expect(find.text('기타'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('report-reason-FRAUD')));
     await tester.enterText(

@@ -6,6 +6,7 @@ class ChatRoom {
     required this.feedPrice,
     required this.feedThumbnail,
     required this.opponentName,
+    this.opponentUserId = '',
     this.opponentProfileImage,
     this.opponentNeighborhood = '',
     required this.lastMessage,
@@ -20,6 +21,9 @@ class ChatRoom {
   final String feedPrice;
   final String feedThumbnail;
   final String opponentName;
+
+  /// API `peer_id` — used for block / report flows.
+  final String opponentUserId;
   final String? opponentProfileImage;
   final String opponentNeighborhood;
   final String lastMessage;
@@ -34,6 +38,7 @@ class ChatRoom {
     String? feedPrice,
     String? feedThumbnail,
     String? opponentName,
+    String? opponentUserId,
     String? opponentProfileImage,
     String? opponentNeighborhood,
     String? lastMessage,
@@ -48,6 +53,7 @@ class ChatRoom {
       feedPrice: feedPrice ?? this.feedPrice,
       feedThumbnail: feedThumbnail ?? this.feedThumbnail,
       opponentName: opponentName ?? this.opponentName,
+      opponentUserId: opponentUserId ?? this.opponentUserId,
       opponentProfileImage: opponentProfileImage ?? this.opponentProfileImage,
       opponentNeighborhood: opponentNeighborhood ?? this.opponentNeighborhood,
       lastMessage: lastMessage ?? this.lastMessage,

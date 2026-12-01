@@ -184,7 +184,7 @@ void main() {
     );
     await _tap(tester, find.byKey(const ValueKey('report-submit')));
     await _pumpUntil(tester, find.text('신고가 접수되었어요.'));
-    _step('[게시글 신고하기] 사기 의심 + 상세 내용 → "신고가 접수되었어요."');
+    _step('[신고하기] 사기 의심 + 상세 내용 → "신고가 접수되었어요."');
 
     // 2) Same post again: record how the server treats duplicates.
     await _openMenu(tester, 'menu-report');
@@ -232,7 +232,7 @@ void main() {
     );
     final serverFilters = !(serverFeed.data!['items'] as List)
         .any((e) => (e as Map)['id'].toString() == feedId);
-    _step('[이 유저 차단하기] → 상세 닫힘 · 피드에서 제거 · 서버 GET /blocks/users 에 A 포함 '
+    _step('[작성자 차단하기] → 상세 닫힘 · 피드에서 제거 · 서버 GET /blocks/users 에 A 포함 '
         '(서버 GET /feeds 차단 필터: ${serverFilters ? '있음' : '없음 → 앱에서 거름'})');
 
     await _tap(tester, find.text('중고/나눔').first);

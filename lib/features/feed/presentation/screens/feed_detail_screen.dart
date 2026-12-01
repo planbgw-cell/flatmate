@@ -111,8 +111,8 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
         FeedCategory.all => null,
       };
 
-  /// [⋮]: author gets 게시글 수정 / 거래 상태 변경 / 게시글 삭제; others a
-  /// report stub.
+  /// [⋮]: author gets 게시글 수정 / 거래 상태 변경 / 게시글 삭제; others
+  /// 신고하기 / 작성자 차단하기.
   Future<void> _onMore(FeedItem item) async {
     final me = ref.read(currentUserIdProvider);
     final isAuthor = me != null && item.authorId == me;
@@ -152,7 +152,7 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
                   ListTile(
                     key: const ValueKey('menu-report'),
                     leading: const Icon(Icons.flag_outlined),
-                    title: const Text('게시글 신고하기'),
+                    title: const Text('신고하기'),
                     onTap: () => Navigator.pop(context, 'report'),
                   ),
                   // Public data (LH 마이홈, 한국관광공사) has no user to block.
@@ -161,7 +161,7 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
                       key: const ValueKey('menu-block'),
                       leading: const Icon(Icons.block, color: AppColors.error),
                       title: const Text(
-                        '이 유저 차단하기',
+                        '작성자 차단하기',
                         style: TextStyle(color: AppColors.error),
                       ),
                       onTap: () => Navigator.pop(context, 'block'),

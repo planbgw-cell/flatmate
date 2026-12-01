@@ -720,6 +720,7 @@ void main() {
       // Single request: no per-room /feeds/{id} lookups.
       expect(adapter.requests.map((r) => r.path), ['/chats/rooms']);
       expect(rooms.map((r) => r.opponentName), ['이웃2', '이웃1']);
+      expect(rooms.map((r) => r.opponentUserId), ['12', '11']);
       expect(rooms.map((r) => r.unreadCount), [2, 1]);
       expect(rooms.first.lastMessage, '메시지2');
       expect(rooms.first.feedTitle, '매물2');
@@ -939,6 +940,12 @@ void main() {
 
       await repo.reportFeed('7', ReportReason.spam, details: '  ');
       expect(adapter.requests.last.data, {'feed_id': 7, 'reason': 'SPAM'});
+
+      await repo.reportFeed('7', ReportReason.abuse);
+      expect(
+        adapter.requests.last.data,
+        {'feed_id': 7, 'reason': 'INAPPROPRIATE'},
+      );
     });
 
     test('duplicate report surfaces the 400 status', () async {

@@ -8,6 +8,7 @@ import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/external_url.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../auth/domain/models/auth_user.dart';
@@ -57,6 +58,7 @@ class MyPage extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               const _NoticesMenuTile(),
+              const _LegalLinksSection(),
             ],
           ),
         ),
@@ -83,6 +85,7 @@ class MyPage extends ConsumerWidget {
             ),
             onTap: () => context.push(RouteNames.blockedUsers),
           ),
+          const _LegalLinksSection(),
           const Divider(height: 1, color: AppColors.divider),
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -196,6 +199,61 @@ class _NoticesMenuTile extends StatelessWidget {
       title: Text('공지사항', style: AppTypography.bodyLarge),
       trailing: const Icon(Icons.chevron_right, color: AppColors.textHint),
       onTap: () => context.push(RouteNames.notices),
+    );
+  }
+}
+
+class _LegalLinksSection extends ConsumerWidget {
+  const _LegalLinksSection();
+
+  static const _links = [
+    (
+      key: 'legal-privacy',
+      label: '개인정보처리방침',
+      url: 'https://flatmate.kr/privacy',
+    ),
+    (
+      key: 'legal-terms',
+      label: '서비스 이용약관',
+      url: 'https://flatmate.kr/terms',
+    ),
+    (
+      key: 'legal-location',
+      label: '위치기반서비스 이용약관',
+      url: 'https://flatmate.kr/location-terms',
+    ),
+  ];
+
+  Future<void> _open(BuildContext context, WidgetRef ref, String url) async {
+    final ok = await ref.read(externalUrlLauncherProvider)(Uri.parse(url));
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('링크를 열 수 없어요.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      children: [
+        for (final link in _links)
+          ListTile(
+            key: ValueKey(link.key),
+            dense: true,
+            leading: const Icon(
+              Icons.description_outlined,
+              color: AppColors.iconMuted,
+            ),
+            title: Text(link.label, style: AppTypography.bodyLarge),
+            trailing: const Icon(
+              Icons.open_in_new,
+              size: 18,
+              color: AppColors.textHint,
+            ),
+            onTap: () => _open(context, ref, link.url),
+          ),
+      ],
     );
   }
 }

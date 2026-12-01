@@ -20,7 +20,7 @@ class DioBlockReportRepository implements BlockReportRepository {
       '/reports/feeds',
       data: {
         'feed_id': _serverId(feedId, '게시글'),
-        'reason': reason.code,
+        'reason': reason.apiCode,
         if (text.isNotEmpty) 'details': text,
       },
     );

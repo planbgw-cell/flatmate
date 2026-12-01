@@ -177,12 +177,7 @@ Future<bool> reportFeedWithSheet(
   }
 }
 
-/// Confirmation → `POST /blocks/users`. `true` if the author is now blocked.
-Future<bool> blockAuthorWithConfirm(
-  BuildContext context,
-  WidgetRef ref,
-  FeedItem item,
-) async {
+Future<bool> _confirmBlock(BuildContext context) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -201,7 +196,16 @@ Future<bool> blockAuthorWithConfirm(
       ],
     ),
   );
-  if (confirmed != true || !context.mounted) return false;
+  return confirmed == true;
+}
+
+/// Confirmation → `POST /blocks/users`. `true` if the author is now blocked.
+Future<bool> blockAuthorWithConfirm(
+  BuildContext context,
+  WidgetRef ref,
+  FeedItem item,
+) async {
+  if (!await _confirmBlock(context) || !context.mounted) return false;
 
   final messenger = ScaffoldMessenger.of(context);
   try {
@@ -212,6 +216,67 @@ Future<bool> blockAuthorWithConfirm(
   } catch (e) {
     messenger.showSnackBar(
       SnackBar(content: Text(_errorText(e, '차단하지 못했어요.'))),
+    );
+    return false;
+  }
+}
+
+/// Chat-room block by peer id. `true` if blocked.
+Future<bool> blockUserWithConfirm(
+  BuildContext context,
+  WidgetRef ref, {
+  required String userId,
+  String displayName = '',
+}) async {
+  if (userId.isEmpty) return false;
+  if (!await _confirmBlock(context) || !context.mounted) return false;
+
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final user =
+        await ref.read(blockedUsersProvider.notifier).blockUserId(userId);
+    final name = user.nickname.isNotEmpty
+        ? user.nickname
+        : (displayName.isNotEmpty ? displayName : '상대방');
+    messenger.showSnackBar(SnackBar(content: Text('$name님을 차단했어요.')));
+    return true;
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(_errorText(e, '차단하지 못했어요.'))),
+    );
+    return false;
+  }
+}
+
+/// Report the listing linked to a chat room (`POST /reports/feeds`).
+Future<bool> reportFeedIdWithSheet(
+  BuildContext context,
+  WidgetRef ref,
+  String feedId,
+) async {
+  if (feedId.isEmpty) return false;
+  final submission = await showReportSheet(context);
+  if (submission == null || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await ref.read(blockReportRepositoryProvider).reportFeed(
+          feedId,
+          submission.reason,
+          details: submission.details,
+        );
+    messenger.showSnackBar(
+      const SnackBar(content: Text('신고가 접수되었어요.')),
+    );
+    return true;
+  } catch (e) {
+    final duplicate = e is ApiException &&
+        (e.statusCode == 400 || e.statusCode == 409);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          duplicate ? '이미 신고한 게시글입니다.' : _errorText(e, '신고하지 못했어요.'),
+        ),
+      ),
     );
     return false;
   }

@@ -8,6 +8,7 @@ import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../feed/presentation/feed_actions.dart';
 import '../../domain/models/chat_room.dart';
 import '../../domain/repositories/chat_socket.dart';
 import '../providers/chat_provider.dart';
@@ -110,6 +111,64 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     });
   }
 
+  Future<void> _onMore(ChatRoom? room) async {
+    if (room == null) return;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const ValueKey('chat-menu-report'),
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('신고하기'),
+              onTap: () => Navigator.pop(context, 'report'),
+            ),
+            ListTile(
+              key: const ValueKey('chat-menu-block'),
+              leading: const Icon(Icons.block, color: AppColors.error),
+              title: const Text(
+                '상대방 차단하기',
+                style: TextStyle(color: AppColors.error),
+              ),
+              onTap: () => Navigator.pop(context, 'block'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+
+    switch (action) {
+      case 'report':
+        if (!await ensureSession(context, ref) || !mounted) return;
+        if (room.feedItemId.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('연결된 게시글이 없어 신고할 수 없어요.')),
+          );
+          return;
+        }
+        await reportFeedIdWithSheet(context, ref, room.feedItemId);
+      case 'block':
+        if (!await ensureSession(context, ref) || !mounted) return;
+        if (room.opponentUserId.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('상대방 정보를 확인할 수 없어요.')),
+          );
+          return;
+        }
+        final blocked = await blockUserWithConfirm(
+          context,
+          ref,
+          userId: room.opponentUserId,
+          displayName: room.opponentName,
+        );
+        if (!blocked || !mounted) return;
+        context.go(RouteNames.chat);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final roomAsync = ref.watch(chatRoomProvider(widget.roomId));
@@ -140,8 +199,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         ),
         actions: [
           IconButton(
+            key: const ValueKey('chat-more'),
             icon: const Icon(Icons.more_vert),
-            onPressed: () {},
+            onPressed: () => _onMore(room),
           ),
         ],
       ),

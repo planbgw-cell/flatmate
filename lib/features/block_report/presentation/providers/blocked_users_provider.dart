@@ -29,13 +29,18 @@ class BlockedUsersNotifier extends AsyncNotifier<List<BlockedUser>> {
     if (authorId == null) {
       throw StateError('Feed ${item.id} has no author');
     }
-    final user = await _repo.blockUser(authorId);
+    return blockUserId(authorId);
+  }
+
+  /// Blocks [userId] from chat or detail; drops their posts from the feed.
+  Future<BlockedUser> blockUserId(String userId) async {
+    final user = await _repo.blockUser(userId);
     final current = state.value ?? const <BlockedUser>[];
     state = AsyncData([
       user,
       ...current.where((u) => u.userId != user.userId),
     ]);
-    ref.read(feedListProvider.notifier).removeByAuthor(authorId);
+    ref.read(feedListProvider.notifier).removeByAuthor(userId);
     _refreshDependents();
     return user;
   }

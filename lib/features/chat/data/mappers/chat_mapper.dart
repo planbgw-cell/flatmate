@@ -19,6 +19,7 @@ ChatRoom chatRoomFromJson(Map<String, dynamic> json, {FeedItem? feed}) {
     feedPrice: json['feed_price_text']?.toString() ?? feed?.priceOrCondition ?? '',
     feedThumbnail: thumbnail.isNotEmpty ? thumbnail : feed?.thumbnailUrl ?? '',
     opponentName: json['peer_nickname']?.toString() ?? '이웃',
+    opponentUserId: json['peer_id']?.toString() ?? '',
     opponentProfileImage: json['peer_profile_image']?.toString(),
     opponentNeighborhood: feed?.neighborhood ?? '',
     lastMessage: json['last_message']?.toString() ?? '',
