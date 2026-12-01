@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/route_names.dart';
@@ -115,14 +114,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 vertical: AppSpacing.md,
               ),
               children: [
-                SvgPicture.asset(
-                  'assets/icons/flatmate_logo.svg',
-                  width: 48,
-                  height: 48,
+                Align(
                   alignment: Alignment.centerLeft,
-                  colorFilter: const ColorFilter.mode(
-                    AppColors.primary,
-                    BlendMode.srcIn,
+                  child: Image.asset(
+                    'assets/branding/flatmate_mark.png',
+                    width: 48,
+                    height: 48,
+                    filterQuality: FilterQuality.high,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),

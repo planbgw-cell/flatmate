@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/config/app_config.dart';
@@ -76,21 +75,13 @@ class _SplashScreenState extends State<SplashScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SvgPicture.asset(
-                  'assets/icons/flatmate_logo.svg',
-                  width: 88,
-                  height: 88,
+                Image.asset(
+                  'assets/icon/splash_logo.png',
+                  width: 180,
+                  height: 180,
+                  filterQuality: FilterQuality.high,
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  'Flatmate',
-                  style: AppTypography.header1.copyWith(
-                    color: AppColors.primary,
-                    fontSize: 32,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
                 Text(
                   '우리 동네 자취·알바·생활정보',
                   style: AppTypography.bodyMedium.copyWith(
