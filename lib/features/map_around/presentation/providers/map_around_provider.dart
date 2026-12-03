@@ -11,7 +11,8 @@ import '../../../places/presentation/providers/places_provider.dart';
 import '../../domain/map_browse_mode.dart';
 import '../../domain/map_feed_group.dart';
 
-/// Network OSM tiles; widget tests turn them off.
+/// Native Naver map (production). Widget tests override to `false` and use a
+/// FlutterMap stub without network tiles / platform views.
 final mapTilesEnabledProvider = Provider<bool>((ref) => true);
 
 /// "지도에서 보기" request from a detail screen; the 동네지도 tab centers on the

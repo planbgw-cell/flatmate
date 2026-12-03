@@ -2,11 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../../app/config/app_config.dart';
 import '../../../../app/routes/route_names.dart';
+import '../../../../core/maps/naver_map_bootstrap.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -27,7 +30,8 @@ import '../widgets/map_place_card.dart';
 import '../widgets/map_place_marker.dart';
 import '../widgets/map_place_search_overlay.dart';
 
-/// Tab — 동네지도: feed pins or nearby places on an OSM map.
+/// Tab — 동네지도: feed pins or nearby places on Naver Map
+/// (FlutterMap stub when [mapTilesEnabledProvider] is false for tests).
 class MapAroundScreen extends ConsumerStatefulWidget {
   const MapAroundScreen({super.key});
 
@@ -47,11 +51,17 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
   final _mapController = MapController();
   final _pageController = PageController(viewportFraction: 0.88);
 
+  NaverMapController? _naver;
+  int _overlaySeq = 0;
+
   late final LatLng _initialCenter;
   late final double _initialZoom;
+  late LatLng _cachedCenter;
+  late double _cachedZoom;
   bool _mapReady = false;
   bool _showResearch = false;
   bool _searching = false;
+  bool _useNativeMap = true;
 
   List<MapOverlayItem> _overlays = const [];
   Map<String, MapFeedGroup> _feedById = const {};
@@ -69,6 +79,8 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
         ? LatLng(dong.latitude, dong.longitude)
         : LatLng(focusAt.lat, focusAt.lng);
     _initialZoom = focusAt == null ? _zoom : _focusZoom;
+    _cachedCenter = _initialCenter;
+    _cachedZoom = _initialZoom;
     if (focus != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _applyFocus(focus));
     }
@@ -99,8 +111,45 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
     super.dispose();
   }
 
+  LatLng get _cameraCenter {
+    if (_useNativeMap) return _cachedCenter;
+    return _mapController.camera.center;
+  }
+
+  double get _cameraZoom {
+    if (_useNativeMap) return _cachedZoom;
+    return _mapController.camera.zoom;
+  }
+
+  Future<void> _refreshNaverCameraCache() async {
+    final c = _naver;
+    if (c == null) return;
+    try {
+      final pos = await c.getCameraPosition();
+      _cachedCenter = LatLng(pos.target.latitude, pos.target.longitude);
+      _cachedZoom = pos.zoom;
+    } catch (_) {
+      // Keep last known cache.
+    }
+  }
+
   void _moveTo(double lat, double lng, {double? zoom}) {
     if (!_mapReady) return;
+    if (_useNativeMap) {
+      final c = _naver;
+      if (c == null) return;
+      final nextZoom = zoom ?? _cachedZoom;
+      _cachedCenter = LatLng(lat, lng);
+      _cachedZoom = nextZoom;
+      final update = NCameraUpdate.scrollAndZoomTo(
+        target: NLatLng(lat, lng),
+        zoom: nextZoom,
+      );
+      update.setReason(NCameraUpdateReason.developer);
+      c.updateCamera(update);
+      _rebuildOverlays();
+      return;
+    }
     _mapController.move(
       LatLng(lat, lng),
       zoom ?? _mapController.camera.zoom,
@@ -108,8 +157,31 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
     _rebuildOverlays();
   }
 
-  Future<void> _animateTo(double lat, double lng, {required double zoom}) async {
+  Future<void> _animateTo(
+    double lat,
+    double lng, {
+    required double zoom,
+  }) async {
     if (!_mapReady) return;
+    if (_useNativeMap) {
+      final c = _naver;
+      if (c == null) return;
+      _cachedCenter = LatLng(lat, lng);
+      _cachedZoom = zoom;
+      final update = NCameraUpdate.scrollAndZoomTo(
+        target: NLatLng(lat, lng),
+        zoom: zoom,
+      );
+      update.setAnimation(
+        animation: NCameraAnimation.easing,
+        duration: const Duration(milliseconds: 250),
+      );
+      update.setReason(NCameraUpdateReason.developer);
+      await c.updateCamera(update);
+      if (mounted) _rebuildOverlays();
+      return;
+    }
+
     _camAnim?.stop();
     _camAnim?.dispose();
     final from = _mapController.camera.center;
@@ -139,7 +211,7 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
     if (mounted) _rebuildOverlays();
   }
 
-  void _rebuildOverlays() {
+  Future<void> _rebuildOverlays() async {
     if (!_mapReady || !mounted) return;
     final around = ref.read(mapAroundProvider).value;
     if (around == null) {
@@ -150,11 +222,12 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
           _placeById = const {};
         });
       }
+      if (_useNativeMap) await _pushNaverOverlays(around: null);
       return;
     }
 
-    final zoom = _mapController.camera.zoom;
-    final bounds = _usableViewportBounds();
+    final zoom = _cameraZoom;
+    final bounds = await _usableViewportBounds();
     final List<MapClusterPoint> points;
     if (around.mode.isFeeds) {
       _feedById = {for (final g in around.groups) g.id: g};
@@ -177,11 +250,33 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
     if (next.isEmpty && points.isNotEmpty && bounds != null) {
       next = clusterMapPoints(points: points, zoom: zoom);
     }
+    if (!mounted) return;
     setState(() => _overlays = next);
+    if (_useNativeMap) await _pushNaverOverlays(around: around);
   }
 
-  /// Padded visible region, or null when the camera bounds are unusable.
-  MapLatLngBounds? _usableViewportBounds() {
+  Future<MapLatLngBounds?> _usableViewportBounds() async {
+    if (_useNativeMap) {
+      final c = _naver;
+      if (c == null) return null;
+      try {
+        final b = await c.getContentBounds();
+        if (!(b.northLatitude > b.southLatitude) ||
+            b.eastLongitude == b.westLongitude) {
+          return null;
+        }
+        if ((b.northLatitude - b.southLatitude).abs() < 1e-9) return null;
+        return MapLatLngBounds(
+          south: b.southLatitude,
+          west: b.westLongitude,
+          north: b.northLatitude,
+          east: b.eastLongitude,
+        ).padded(_viewportMargin);
+      } catch (_) {
+        return null;
+      }
+    }
+
     final b = _mapController.camera.visibleBounds;
     if (!(b.north > b.south) || !(b.east != b.west)) return null;
     if ((b.north - b.south).abs() < 1e-9) return null;
@@ -193,8 +288,106 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
     ).padded(_viewportMargin);
   }
 
+  Future<void> _pushNaverOverlays({required MapAroundState? around}) async {
+    final c = _naver;
+    if (c == null || !_useNativeMap) return;
+    final seq = ++_overlaySeq;
+    final mode = around?.mode ?? MapBrowseMode.feeds;
+    final selectedGroup = around?.selectedGroup;
+    final selectedPlace = around?.selectedPlace;
+    final circleRadiusM = around == null
+        ? 0.0
+        : mode.isFeeds
+            ? MapAroundNotifier.radiusKm * 1000
+            : mode.isSearch
+                ? MapAroundNotifier.searchRadiusM.toDouble()
+                : MapAroundNotifier.placesRadiusM.toDouble();
+
+    final overlays = <NAddableOverlay>{};
+    if (around != null && circleRadiusM > 0) {
+      overlays.add(
+        NCircleOverlay(
+          id: 'search-radius',
+          center: NLatLng(around.centerLat, around.centerLng),
+          radius: circleRadiusM,
+          color: AppColors.primary.withValues(alpha: 0.06),
+          outlineColor: AppColors.primary.withValues(alpha: 0.45),
+          outlineWidth: 1.5,
+        ),
+      );
+    }
+
+    for (final item in _overlays) {
+      switch (item) {
+        case MapOverlayCluster():
+          final marker = NMarker(
+            id: 'cluster-${item.lat.toStringAsFixed(5)}-'
+                '${item.lng.toStringAsFixed(5)}-${item.count}',
+            position: NLatLng(item.lat, item.lng),
+            caption: NOverlayCaption(
+              text: '${item.count}',
+              textSize: 14,
+              color: Colors.white,
+              haloColor: AppColors.primary,
+            ),
+            iconTintColor: AppColors.primary,
+          );
+          marker.setOnTapListener((_) => _onClusterTap(item));
+          overlays.add(marker);
+        case MapOverlayPin(:final id, :final lat, :final lng):
+          if (mode.isFeeds) {
+            final group = _feedById[id];
+            if (group == null) continue;
+            final lead = group.items.first;
+            final color = MapFeedMarker.colorFor(lead);
+            final count = group.items.length;
+            final label = count > 1 ? '$count건' : markerLabel(lead);
+            final selected = group == selectedGroup;
+            final marker = NMarker(
+              id: 'feed-$id',
+              position: NLatLng(lat, lng),
+              caption: NOverlayCaption(
+                text: label,
+                textSize: selected ? 13 : 12,
+                color: selected ? Colors.white : color,
+                haloColor: selected ? color : Colors.white,
+              ),
+              iconTintColor: color,
+            );
+            marker.setOnTapListener((_) => _onMarkerTap(group));
+            overlays.add(marker);
+          } else {
+            final place = _placeById[id];
+            if (place == null) continue;
+            final color = MapPlaceMarker.colorFor(place.category);
+            final selected = place.placeId == selectedPlace?.placeId;
+            final marker = NMarker(
+              id: 'place-$id',
+              position: NLatLng(lat, lng),
+              caption: NOverlayCaption(
+                text: place.name.length <= 10
+                    ? place.name
+                    : '${place.name.substring(0, 9)}…',
+                textSize: selected ? 13 : 12,
+                color: selected ? Colors.white : color,
+                haloColor: selected ? color : Colors.white,
+              ),
+              iconTintColor: color,
+            );
+            marker.setOnTapListener((_) => _onPlaceTap(place));
+            overlays.add(marker);
+          }
+      }
+    }
+
+    if (!mounted || seq != _overlaySeq) return;
+    await c.clearOverlays();
+    if (!mounted || seq != _overlaySeq) return;
+    if (overlays.isNotEmpty) await c.addOverlayAll(overlays);
+  }
+
   void _onClusterTap(MapOverlayCluster cluster) {
-    final zoom = math.max(_mapController.camera.zoom + 2.0, _focusZoom);
+    final zoom = math.max(_cameraZoom + 2.0, _focusZoom);
     _animateTo(cluster.lat, cluster.lng, zoom: zoom);
   }
 
@@ -209,9 +402,19 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
     if (!userMoveEnded && !controllerMove) return;
     _rebuildOverlays();
     if (!userMoveEnded) return;
+    _updateResearchChip(_cameraCenter);
+  }
+
+  Future<void> _onNaverCameraIdle() async {
+    await _refreshNaverCameraCache();
+    if (!mounted) return;
+    _rebuildOverlays();
+    _updateResearchChip(_cachedCenter);
+  }
+
+  void _updateResearchChip(LatLng center) {
     final current = ref.read(mapAroundProvider).value;
     if (current == null) return;
-    final center = event.camera.center;
     final movedKm = LocationItem.distanceKmBetween(
       current.centerLat,
       current.centerLng,
@@ -235,7 +438,7 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
 
   Future<void> _researchHere() async {
     if (!_mapReady) return;
-    final center = _mapController.camera.center;
+    final center = _cameraCenter;
     await _search(center.latitude, center.longitude);
   }
 
@@ -257,9 +460,7 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
   }
 
   Future<void> _openPlaceSearch() async {
-    final center = _mapReady
-        ? _mapController.camera.center
-        : _initialCenter;
+    final center = _mapReady ? _cameraCenter : _initialCenter;
     final result = await MapPlaceSearchOverlay.open(
       context,
       lat: center.latitude,
@@ -300,6 +501,7 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
         );
       }
     });
+    if (_useNativeMap) _rebuildOverlays();
   }
 
   void _onPlaceTap(LocalPlace place) {
@@ -317,7 +519,7 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
 
   void _open(FeedItem item) => context.push(RouteNames.feedDetail, extra: item);
 
-  List<Marker> _buildMarkers({
+  List<Marker> _buildFlutterMarkers({
     required MapBrowseMode mode,
     required MapFeedGroup? selectedGroup,
     required LocalPlace? selectedPlace,
@@ -383,12 +585,105 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
     return markers;
   }
 
+  Widget _buildMapSurface({
+    required MapAroundState? around,
+    required MapBrowseMode mode,
+    required MapFeedGroup? selectedGroup,
+    required LocalPlace? selectedPlace,
+    required double circleRadiusM,
+  }) {
+    if (!_useNativeMap) {
+      return FlutterMap(
+        key: const ValueKey('map-around'),
+        mapController: _mapController,
+        options: MapOptions(
+          initialCenter: _initialCenter,
+          initialZoom: _initialZoom,
+          minZoom: 8,
+          maxZoom: 18,
+          backgroundColor: AppColors.surface,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+          ),
+          onMapReady: () {
+            _mapReady = true;
+            _rebuildOverlays();
+          },
+          onMapEvent: _onMapEvent,
+        ),
+        children: [
+          if (around != null)
+            CircleLayer(
+              circles: [
+                CircleMarker(
+                  point: LatLng(around.centerLat, around.centerLng),
+                  radius: circleRadiusM,
+                  useRadiusInMeter: true,
+                  color: AppColors.primary.withValues(alpha: 0.06),
+                  borderColor: AppColors.primary.withValues(alpha: 0.45),
+                  borderStrokeWidth: 1.5,
+                ),
+              ],
+            ),
+          MarkerLayer(
+            markers: _buildFlutterMarkers(
+              mode: mode,
+              selectedGroup: selectedGroup,
+              selectedPlace: selectedPlace,
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (!NaverMapBootstrap.isUsable) {
+      return ColoredBox(
+        key: const ValueKey('map-around'),
+        color: AppColors.surface,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Text(
+              NaverMapBootstrap.authError ??
+                  '네이버 지도를 불러올 수 없어요. Client ID·패키지 등록을 확인해 주세요.',
+              textAlign: TextAlign.center,
+              style: AppTypography.bodyMedium,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return NaverMap(
+      key: const ValueKey('map-around'),
+      options: NaverMapViewOptions(
+        initialCameraPosition: NCameraPosition(
+          target: NLatLng(_initialCenter.latitude, _initialCenter.longitude),
+          zoom: _initialZoom,
+        ),
+        minZoom: 8,
+        maxZoom: 18,
+        rotationGesturesEnable: false,
+        tiltGesturesEnable: false,
+      ),
+      onMapReady: (controller) async {
+        _naver = controller;
+        _mapReady = true;
+        await _refreshNaverCameraCache();
+        if (mounted) _rebuildOverlays();
+      },
+      onCameraIdle: () {
+        _onNaverCameraIdle();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dong = ref.watch(currentLocationProvider);
     final aroundAsync = ref.watch(mapAroundProvider);
     final around = aroundAsync.value;
-    final showTiles = ref.watch(mapTilesEnabledProvider);
+    _useNativeMap = ref.watch(mapTilesEnabledProvider);
     final mode = around?.mode ?? MapBrowseMode.feeds;
 
     ref.listen(mapFocusProvider, (previous, next) {
@@ -436,6 +731,9 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
             ? MapAroundNotifier.searchRadiusM.toDouble()
             : MapAroundNotifier.placesRadiusM.toDouble();
     final searchQuery = mode.searchQuery;
+    final showAuthBanner = _useNativeMap &&
+        (AppConfig.naverMapClientId.isEmpty ||
+            NaverMapBootstrap.authError != null);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -459,61 +757,30 @@ class _MapAroundScreenState extends ConsumerState<MapAroundScreen>
             mode: mode,
             onChanged: _onModeChanged,
           ),
+          if (showAuthBanner)
+            Material(
+              color: const Color(0xFFFFF3CD),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Text(
+                  NaverMapBootstrap.authError ??
+                      '네이버 지도 Client ID가 없습니다. dart-define을 확인하세요.',
+                  style: AppTypography.badgeText,
+                ),
+              ),
+            ),
           Expanded(
             child: Stack(
               children: [
-                FlutterMap(
-                  key: const ValueKey('map-around'),
-                  mapController: _mapController,
-                  options: MapOptions(
-                    initialCenter: _initialCenter,
-                    initialZoom: _initialZoom,
-                    minZoom: 8,
-                    maxZoom: 18,
-                    backgroundColor: AppColors.surface,
-                    interactionOptions: const InteractionOptions(
-                      flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                    ),
-                    onMapReady: () {
-                      _mapReady = true;
-                      _rebuildOverlays();
-                    },
-                    onMapEvent: _onMapEvent,
-                  ),
-                  children: [
-                    if (showTiles) ...[
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.flatmate.flatmate_app',
-                      ),
-                      const SimpleAttributionWidget(
-                        source: Text('OpenStreetMap contributors'),
-                        alignment: Alignment.topRight,
-                      ),
-                    ],
-                    if (around != null)
-                      CircleLayer(
-                        circles: [
-                          CircleMarker(
-                            point: LatLng(around.centerLat, around.centerLng),
-                            radius: circleRadiusM,
-                            useRadiusInMeter: true,
-                            color: AppColors.primary.withValues(alpha: 0.06),
-                            borderColor:
-                                AppColors.primary.withValues(alpha: 0.45),
-                            borderStrokeWidth: 1.5,
-                          ),
-                        ],
-                      ),
-                    MarkerLayer(
-                      markers: _buildMarkers(
-                        mode: mode,
-                        selectedGroup: selectedGroup,
-                        selectedPlace: selectedPlace,
-                      ),
-                    ),
-                  ],
+                _buildMapSurface(
+                  around: around,
+                  mode: mode,
+                  selectedGroup: selectedGroup,
+                  selectedPlace: selectedPlace,
+                  circleRadiusM: circleRadiusM,
                 ),
                 if (loading)
                   const Positioned(

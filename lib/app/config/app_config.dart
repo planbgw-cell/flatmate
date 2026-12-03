@@ -25,6 +25,12 @@ class AppConfig {
     defaultValue: 'http://121.133.47.161:8000/api/v1',
   );
 
+  /// NCP Dynamic Map Client ID.
+  /// Override: `--dart-define=NAVER_MAP_CLIENT_ID=...` or `--dart-define-from-file`.
+  static const naverMapClientId = String.fromEnvironment(
+    'NAVER_MAP_CLIENT_ID',
+  );
+
   static const development = AppConfig(
     environment: AppEnvironment.development,
     apiBaseUrl: devServerBaseUrl,
