@@ -176,7 +176,11 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
         final updated = await context.push<FeedItem>(editRoute!, extra: item);
         if (updated != null && mounted) setState(() => _galleryIndex = 0);
       case 'status':
-        final status = await showTradeStatusSheet(context, item.tradeStatus);
+        final status = await showTradeStatusSheet(
+          context,
+          item.tradeStatus,
+          category: item.category,
+        );
         if (status == null || !mounted) return;
         await changeTradeStatus(context, ref, item, status);
       case 'delete':

@@ -40,10 +40,33 @@ Future<void> toggleFeedLike(
 }
 
 /// 판매중 / 예약중 / 거래완료 picker; `null` when dismissed.
+///
+/// [category] customizes option labels (모집중 / 나눔중 / …).
 Future<TradeStatus?> showTradeStatusSheet(
   BuildContext context,
-  TradeStatus current,
-) {
+  TradeStatus current, {
+  FeedCategory category = FeedCategory.market,
+}) {
+  String label(TradeStatus status) => switch (category) {
+        FeedCategory.housing || FeedCategory.job => switch (status) {
+            TradeStatus.selling => '모집중',
+            TradeStatus.reserved => '예약중',
+            TradeStatus.completed => '모집완료',
+          },
+        FeedCategory.community => switch (status) {
+            TradeStatus.selling => '게시중',
+            TradeStatus.reserved => '예약중',
+            TradeStatus.completed => '종료',
+          },
+        FeedCategory.market || FeedCategory.all => switch (status) {
+            TradeStatus.selling =>
+              category == FeedCategory.all ? status.label : '나눔중',
+            TradeStatus.reserved => '예약중',
+            TradeStatus.completed =>
+              category == FeedCategory.all ? status.label : '나눔완료',
+          },
+      };
+
   return showModalBottomSheet<TradeStatus>(
     context: context,
     builder: (context) => SafeArea(
@@ -52,12 +75,12 @@ Future<TradeStatus?> showTradeStatusSheet(
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text('거래 상태 변경', style: AppTypography.header2),
+            child: Text('상태 변경', style: AppTypography.header2),
           ),
           for (final status in TradeStatus.values)
             ListTile(
               key: ValueKey('trade-option-${status.code}'),
-              title: Text(status.label, style: AppTypography.bodyLarge),
+              title: Text(label(status), style: AppTypography.bodyLarge),
               trailing: status == current
                   ? const Icon(Icons.check, color: AppColors.primary)
                   : null,
@@ -78,6 +101,24 @@ Future<FeedItem?> changeTradeStatus(
 ) async {
   if (status == item.tradeStatus) return item;
   final messenger = ScaffoldMessenger.of(context);
+  final label = switch (item.category) {
+    FeedCategory.housing || FeedCategory.job => switch (status) {
+        TradeStatus.selling => '모집중',
+        TradeStatus.reserved => '예약중',
+        TradeStatus.completed => '모집완료',
+      },
+    FeedCategory.market => switch (status) {
+        TradeStatus.selling => '나눔중',
+        TradeStatus.reserved => '예약중',
+        TradeStatus.completed => '나눔완료',
+      },
+    FeedCategory.community => switch (status) {
+        TradeStatus.selling => '게시중',
+        TradeStatus.reserved => '예약중',
+        TradeStatus.completed => '종료',
+      },
+    FeedCategory.all => status.label,
+  };
   try {
     final updated = await ref
         .read(feedRepositoryProvider)
@@ -89,12 +130,12 @@ Future<FeedItem?> changeTradeStatus(
     ref.read(feedListProvider.notifier).patchItem(merged);
     ref.read(feedMutationTickProvider.notifier).state++;
     messenger.showSnackBar(
-      SnackBar(content: Text('거래 상태를 "${status.label}"(으)로 바꿨어요.')),
+      SnackBar(content: Text('상태를 "$label"(으)로 바꿨어요.')),
     );
     return merged;
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text(_errorText(e, '거래 상태를 바꾸지 못했어요.'))),
+      SnackBar(content: Text(_errorText(e, '상태를 바꾸지 못했어요.'))),
     );
     return null;
   }
