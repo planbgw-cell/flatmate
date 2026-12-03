@@ -25,7 +25,7 @@ import 'package:flatmate_app/features/places/domain/models/local_place.dart';
 import 'package:flatmate_app/features/places/domain/repositories/places_repository.dart';
 import 'package:flatmate_app/features/places/presentation/providers/places_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
+import 'package:flatmate_app/features/map_around/presentation/widgets/map_around_test_surface.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -427,10 +427,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Ensure pin mode (single place may already show; zoom past threshold).
-    final map = tester.widget<FlutterMap>(
+    final map = tester.widget<MapAroundTestSurface>(
       find.byKey(const ValueKey('map-around')),
     );
-    map.mapController!.move(map.mapController!.camera.center, 15);
+    map.move(map.centerLat, map.centerLng, 15);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('map-place-p1')), findsOneWidget);
@@ -477,17 +477,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final map = tester.widget<FlutterMap>(
+    final map = tester.widget<MapAroundTestSurface>(
       find.byKey(const ValueKey('map-around')),
     );
-    map.mapController!.move(map.mapController!.camera.center, 12);
+    map.move(map.centerLat, map.centerLng, 12);
     await tester.pumpAndSettle();
 
     expect(find.byType(MapClusterBadge), findsWidgets);
 
     await tester.tap(find.byType(MapClusterBadge).first);
     await tester.pumpAndSettle();
-    expect(map.mapController!.camera.zoom, greaterThanOrEqualTo(14));
+    final after = tester.widget<MapAroundTestSurface>(
+      find.byKey(const ValueKey('map-around')),
+    );
+    expect(after.zoom, greaterThanOrEqualTo(14));
   });
 
   testWidgets('map search: suggestions → result → card + clear badge',

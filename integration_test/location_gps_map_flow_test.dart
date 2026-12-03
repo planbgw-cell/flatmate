@@ -16,7 +16,6 @@ import 'package:flatmate_app/features/location/data/datasources/location_service
 import 'package:flatmate_app/features/location/presentation/providers/location_provider.dart';
 import 'package:flatmate_app/features/location/presentation/screens/location_map_picker_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -160,7 +159,10 @@ void main() {
 
     var picked = initialCard;
     for (var attempt = 0; attempt < 4 && picked == initialCard; attempt++) {
-      await tester.drag(find.byType(FlutterMap), const Offset(0, 420));
+      await tester.drag(
+        find.byKey(const ValueKey('map-picker-surface')),
+        const Offset(0, 420),
+      );
       await tester.pump();
       await _pumpUntil(tester, _cardResolved, what: 'center resolved after drag');
       picked = _cardText(tester);

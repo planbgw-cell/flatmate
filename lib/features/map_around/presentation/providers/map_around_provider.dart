@@ -11,8 +11,8 @@ import '../../../places/presentation/providers/places_provider.dart';
 import '../../domain/map_browse_mode.dart';
 import '../../domain/map_feed_group.dart';
 
-/// Native Naver map (production). Widget tests override to `false` and use a
-/// FlutterMap stub without network tiles / platform views.
+/// Native Naver map (production). Widget tests override to `false` and use
+/// [MapAroundTestSurface] without platform views.
 final mapTilesEnabledProvider = Provider<bool>((ref) => true);
 
 /// "지도에서 보기" request from a detail screen; the 동네지도 tab centers on the

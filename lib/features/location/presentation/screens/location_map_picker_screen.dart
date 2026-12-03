@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:latlong2/latlong.dart';
 
+import '../../../../core/maps/naver_map_bootstrap.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -27,7 +27,7 @@ class LocationMapPickerScreen extends ConsumerStatefulWidget {
   /// result instead of switching the current feed location.
   final bool applySelection;
 
-  /// Off in widget tests (no network tiles).
+  /// Off in widget tests (no native map / platform views).
   final bool showTiles;
 
   /// Wait after the last camera event before treating the map as idle.
@@ -43,8 +43,13 @@ class _LocationMapPickerScreenState
   static const _initialZoom = 15.0;
   static const _pinSize = 48.0;
 
-  final _mapController = MapController();
-  late final LatLng _initialCenter;
+  /// Widget-test stub: pixels of downward drag ≈ this many degrees latitude.
+  static const _stubDragLatPerPx = 0.00005;
+
+  NaverMapController? _naver;
+  late double _centerLat;
+  late double _centerLng;
+  late double _zoom;
 
   Timer? _idleTimer;
   int _lookupSeq = 0;
@@ -53,44 +58,39 @@ class _LocationMapPickerScreenState
   bool _resolving = true;
   bool _locating = false;
 
+  bool get _useNativeMap =>
+      widget.showTiles && NaverMapBootstrap.isUsable;
+
   @override
   void initState() {
     super.initState();
     final current = ref.read(currentLocationProvider);
-    _initialCenter = LatLng(current.latitude, current.longitude);
+    _centerLat = current.latitude;
+    _centerLng = current.longitude;
+    _zoom = _initialZoom;
+    if (!_useNativeMap) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _lookup(_centerLat, _centerLng);
+      });
+    }
   }
 
   @override
   void dispose() {
     _idleTimer?.cancel();
-    _mapController.dispose();
     super.dispose();
-  }
-
-  void _onMapEvent(MapEvent event) {
-    if (event is MapEventWithMove) {
-      // Still moving: drop any pending lookup for an outdated center.
-      _idleTimer?.cancel();
-      if (!_resolving) setState(() => _resolving = true);
-      return;
-    }
-    if (event is MapEventMoveEnd ||
-        event is MapEventFlingAnimationEnd ||
-        event is MapEventFlingAnimationNotStarted ||
-        event is MapEventDoubleTapZoomEnd ||
-        event is MapEventRotateEnd) {
-      _scheduleLookup();
-    }
   }
 
   void _scheduleLookup() {
     _idleTimer?.cancel();
+    if (!_resolving) setState(() => _resolving = true);
     _idleTimer = Timer(widget.idleDebounce, () {
-      _lookup(_mapController.camera.center);
+      _lookup(_centerLat, _centerLng);
     });
   }
 
-  Future<void> _lookup(LatLng center) async {
+  Future<void> _lookup(double lat, double lng) async {
     final seq = ++_lookupSeq;
     setState(() {
       _resolving = true;
@@ -99,7 +99,7 @@ class _LocationMapPickerScreenState
     try {
       final location = await ref
           .read(locationRepositoryProvider)
-          .getReverseGeo(center.latitude, center.longitude);
+          .getReverseGeo(lat, lng);
       if (!mounted || seq != _lookupSeq) return;
       setState(() {
         _resolved = location;
@@ -114,6 +114,38 @@ class _LocationMapPickerScreenState
         _error = e is ApiException ? e.message : '동 정보를 불러오지 못했어요.';
       });
     }
+  }
+
+  Future<void> _refreshNaverCenter() async {
+    final c = _naver;
+    if (c == null) return;
+    try {
+      final pos = await c.getCameraPosition();
+      _centerLat = pos.target.latitude;
+      _centerLng = pos.target.longitude;
+      _zoom = pos.zoom;
+    } catch (_) {
+      // Keep last known center.
+    }
+  }
+
+  Future<void> _onNaverCameraIdle() async {
+    await _refreshNaverCenter();
+    if (!mounted) return;
+    _scheduleLookup();
+  }
+
+  void _onStubPanUpdate(DragUpdateDetails details) {
+    // Drag content down (positive dy) → camera center moves north.
+    setState(() {
+      _centerLat += details.delta.dy * _stubDragLatPerPx;
+      _resolving = true;
+    });
+    _idleTimer?.cancel();
+  }
+
+  void _onStubPanEnd(DragEndDetails details) {
+    _scheduleLookup();
   }
 
   Future<void> _moveToMyLocation() async {
@@ -135,8 +167,20 @@ class _LocationMapPickerScreenState
         );
         return;
       }
-      // Programmatic moves emit no MoveEnd, so resolve explicitly.
-      _mapController.move(LatLng(fix.latitude!, fix.longitude!), 16);
+      _centerLat = fix.latitude!;
+      _centerLng = fix.longitude!;
+      _zoom = 16;
+      if (_useNativeMap && _naver != null) {
+        final update = NCameraUpdate.scrollAndZoomTo(
+          target: NLatLng(_centerLat, _centerLng),
+          zoom: _zoom,
+        );
+        update.setReason(NCameraUpdateReason.developer);
+        await _naver!.updateCamera(update);
+      } else {
+        setState(() {});
+      }
+      // Programmatic moves may not emit idle; resolve explicitly.
       _scheduleLookup();
     } finally {
       if (mounted) setState(() => _locating = false);
@@ -155,8 +199,53 @@ class _LocationMapPickerScreenState
     context.pop(location);
   }
 
+  Widget _buildMapSurface() {
+    if (_useNativeMap) {
+      return NaverMap(
+        key: const ValueKey('map-picker-surface'),
+        options: NaverMapViewOptions(
+          initialCameraPosition: NCameraPosition(
+            target: NLatLng(_centerLat, _centerLng),
+            zoom: _zoom,
+          ),
+          minZoom: 6,
+          maxZoom: 18,
+          rotationGesturesEnable: false,
+          tiltGesturesEnable: false,
+        ),
+        onMapReady: (controller) async {
+          _naver = controller;
+          await _refreshNaverCenter();
+          if (mounted) _lookup(_centerLat, _centerLng);
+        },
+        onCameraChange: (reason, animated) {
+          if (reason == NCameraUpdateReason.gesture && !_resolving) {
+            setState(() => _resolving = true);
+          }
+        },
+        onCameraIdle: () {
+          _onNaverCameraIdle();
+        },
+      );
+    }
+
+    return GestureDetector(
+      key: const ValueKey('map-picker-surface'),
+      behavior: HitTestBehavior.opaque,
+      onPanUpdate: _onStubPanUpdate,
+      onPanEnd: _onStubPanEnd,
+      child: ColoredBox(
+        color: AppColors.surface,
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final showAuthBanner =
+        widget.showTiles && !NaverMapBootstrap.isUsable;
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.background,
@@ -166,77 +255,76 @@ class _LocationMapPickerScreenState
         ),
         title: Text('내 동네 위치 선택', style: AppTypography.header2),
       ),
-      body: Stack(
+      body: Column(
         children: [
-          FlutterMap(
-            mapController: _mapController,
-            options: MapOptions(
-              initialCenter: _initialCenter,
-              initialZoom: _initialZoom,
-              minZoom: 6,
-              maxZoom: 18,
-              backgroundColor: AppColors.surface,
-              interactionOptions: const InteractionOptions(
-                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-              ),
-              onMapReady: () => _lookup(_initialCenter),
-              onMapEvent: _onMapEvent,
-            ),
-            children: [
-              if (widget.showTiles) ...[
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.flatmate.flatmate_app',
+          if (showAuthBanner)
+            Material(
+              color: const Color(0xFFFFF3CD),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
                 ),
-                const SimpleAttributionWidget(
-                  source: Text('OpenStreetMap contributors'),
-                  alignment: Alignment.topRight,
-                ),
-              ],
-            ],
-          ),
-          // Pin tip sits exactly on the map center.
-          IgnorePointer(
-            child: Center(
-              child: Transform.translate(
-                offset: const Offset(0, -_pinSize / 2),
-                child: const Icon(
-                  Icons.location_on,
-                  key: ValueKey('map-picker-pin'),
-                  size: _pinSize,
-                  color: AppColors.primary,
-                  shadows: [Shadow(color: Colors.black26, blurRadius: 6)],
+                child: Text(
+                  NaverMapBootstrap.authError ??
+                      '네이버 지도 Client ID가 없습니다. dart-define을 확인하세요.',
+                  style: AppTypography.badgeText,
                 ),
               ),
             ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
+          Expanded(
+            child: Stack(
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: FloatingActionButton.small(
-                    heroTag: 'map-picker-my-location',
-                    onPressed: _locating ? null : _moveToMyLocation,
-                    backgroundColor: AppColors.background,
-                    foregroundColor: AppColors.textPrimary,
-                    child: _locating
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.my_location),
+                Positioned.fill(child: _buildMapSurface()),
+                // Pin tip sits exactly on the map center.
+                IgnorePointer(
+                  child: Center(
+                    child: Transform.translate(
+                      offset: const Offset(0, -_pinSize / 2),
+                      child: const Icon(
+                        Icons.location_on,
+                        key: ValueKey('map-picker-pin'),
+                        size: _pinSize,
+                        color: AppColors.primary,
+                        shadows: [
+                          Shadow(color: Colors.black26, blurRadius: 6),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                _SelectionCard(
-                  location: _resolved,
-                  resolving: _resolving,
-                  error: _error,
-                  onConfirm: _confirm,
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: FloatingActionButton.small(
+                          heroTag: 'map-picker-my-location',
+                          onPressed: _locating ? null : _moveToMyLocation,
+                          backgroundColor: AppColors.background,
+                          foregroundColor: AppColors.textPrimary,
+                          child: _locating
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.my_location),
+                        ),
+                      ),
+                      _SelectionCard(
+                        location: _resolved,
+                        resolving: _resolving,
+                        error: _error,
+                        onConfirm: _confirm,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -269,7 +357,11 @@ class _SelectionCard extends StatelessWidget {
         color: AppColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         boxShadow: [
-          BoxShadow(color: Colors.black12, blurRadius: 16, offset: Offset(0, -4)),
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 16,
+            offset: Offset(0, -4),
+          ),
         ],
       ),
       padding: const EdgeInsets.fromLTRB(

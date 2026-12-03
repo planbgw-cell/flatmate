@@ -3,7 +3,6 @@ import 'package:flatmate_app/features/location/domain/repositories/location_repo
 import 'package:flatmate_app/features/location/presentation/providers/location_provider.dart';
 import 'package:flatmate_app/features/location/presentation/screens/location_map_picker_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -84,7 +83,10 @@ void main() {
     final callsBefore = repo.calls.length;
 
     // Drag content down → camera center moves north.
-    await tester.drag(find.byType(FlutterMap), const Offset(0, 300));
+    await tester.drag(
+      find.byKey(const ValueKey('map-picker-surface')),
+      const Offset(0, 300),
+    );
     await tester.pump();
     expect(find.text('위치 확인 중…'), findsOneWidget);
     final cta = find.widgetWithText(FilledButton, '이 위치로 동 설정하기');
