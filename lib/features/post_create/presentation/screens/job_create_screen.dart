@@ -101,7 +101,7 @@ class _JobCreateScreenState extends ConsumerState<JobCreateScreen> {
   @override
   Widget build(BuildContext context) {
     return CreatePostScaffold(
-      title: widget.targetFeed == null ? '알바 공고 등록' : '글 수정하기',
+      title: widget.targetFeed == null ? '일자리·알바 공고' : '글 수정하기',
       editing: widget.targetFeed,
       buildDraft: _draft,
       body: Column(

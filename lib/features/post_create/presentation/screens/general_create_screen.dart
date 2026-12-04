@@ -73,7 +73,7 @@ class _GeneralCreateScreenState extends ConsumerState<GeneralCreateScreen> {
   @override
   Widget build(BuildContext context) {
     return CreatePostScaffold(
-      title: widget.targetFeed == null ? '일반글 작성' : '글 수정하기',
+      title: widget.targetFeed == null ? '나눔·공유 글쓰기' : '글 수정하기',
       editing: widget.targetFeed,
       buildDraft: _draft,
       body: Column(

@@ -56,7 +56,7 @@ class _CommunityCreateScreenState extends ConsumerState<CommunityCreateScreen> {
   @override
   Widget build(BuildContext context) {
     return CreatePostScaffold(
-      title: widget.targetFeed == null ? '동네소식 쓰기' : '글 수정하기',
+      title: widget.targetFeed == null ? '축제·나들이 쓰기' : '글 수정하기',
       editing: widget.targetFeed,
       buildDraft: _draft,
       body: Column(

@@ -187,7 +187,7 @@ void main() {
     final title = '[PRICE $stamp] 미니 선풍기 팝니다';
     await _tap(tester, find.text('글쓰기'));
     await _pumpUntil(tester, find.text('무엇을 올릴까요?'));
-    await _tap(tester, find.text('일반글 작성'));
+    await _tap(tester, find.text('나눔·공유 글쓰기'));
     await _pumpUntil(tester, find.text('완료'));
     await _tap(tester, find.byKey(const ValueKey('image-add')));
     await _pumpUntil(tester, find.textContaining('앨범에서 선택'));

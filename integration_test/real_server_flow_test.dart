@@ -272,7 +272,7 @@ void main() {
     final housingTitle = '[QA $stamp] 정자동 풀옵션 원룸';
     await _createPost(
       tester,
-      menu: '부동산 / 주거 등록',
+      menu: '룸메·주거 등록',
       fields: {
         'post-title': housingTitle,
         'post-body': '실서버 통합 테스트 매물입니다.',
@@ -285,7 +285,7 @@ void main() {
     final jobTitle = '[QA $stamp] 정자역 주말 알바';
     await _createPost(
       tester,
-      menu: '알바 공고 등록',
+      menu: '일자리·알바 공고',
       fields: {
         'post-title': jobTitle,
         'post-body': '토·일 오전 근무, 실서버 테스트.',
@@ -297,7 +297,7 @@ void main() {
     final generalTitle = '[QA $stamp] 미니 선풍기 나눔';
     await _createPost(
       tester,
-      menu: '일반글 작성',
+      menu: '나눔·공유 글쓰기',
       fields: {
         'post-title': generalTitle,
         'post-body': '실서버 일반글 테스트.',

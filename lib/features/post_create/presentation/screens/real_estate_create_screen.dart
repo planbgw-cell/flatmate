@@ -82,7 +82,7 @@ class _RealEstateCreateScreenState
   @override
   Widget build(BuildContext context) {
     return CreatePostScaffold(
-      title: widget.targetFeed == null ? '부동산 / 주거 등록' : '글 수정하기',
+      title: widget.targetFeed == null ? '룸메·주거 등록' : '글 수정하기',
       editing: widget.targetFeed,
       buildDraft: _draft,
       body: Column(

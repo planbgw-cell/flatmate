@@ -164,7 +164,7 @@ void main() {
     await _pumpUntil(tester, find.byType(FeedScreen));
     _step('하단 탭 5개 전환: 홈 · 동네소식 · 내주변 · 채팅 · 마이플랫 (FAB는 홈·동네소식만)');
 
-    // 2) 동네소식 FAB → 동네소식 쓰기 → list + server LOCAL_NEWS.
+    // 2) 동네소식 FAB → 축제·나들이 쓰기 → list + server LOCAL_NEWS.
     final dio = Dio(BaseOptions(baseUrl: AppConfig.devServerBaseUrl));
     final auth =
         Options(headers: {'Authorization': 'Bearer ${tokens.accessToken}'});
@@ -172,7 +172,7 @@ void main() {
     await _tab(tester, 'tab-community');
     await _pumpUntil(tester, find.byType(CommunityScreen));
     await _tap(tester, find.byKey(const ValueKey('write-fab')));
-    await _pumpUntil(tester, find.text('동네소식 쓰기'));
+    await _pumpUntil(tester, find.text('축제·나들이 쓰기'));
     await tester.enterText(find.byKey(const ValueKey('post-title')), newsTitle);
     await tester.enterText(
       find.byKey(const ValueKey('post-body')),
@@ -197,7 +197,7 @@ void main() {
       options: auth,
     );
     expect(newsOnServer.data!['feed_type'], 'LOCAL_NEWS');
-    _step('동네소식 FAB → "동네소식 쓰기" 등록 → 목록 노출 · 서버 feed_type=LOCAL_NEWS (피드 ${news.id})');
+    _step('동네소식 FAB → "축제·나들이 쓰기" 등록 → 목록 노출 · 서버 feed_type=LOCAL_NEWS (피드 ${news.id})');
 
     // 3) A post ~1 km north of the dong center (its own marker).
     final postTitle = '[MAP $stamp] 접이식 자전거 팝니다';

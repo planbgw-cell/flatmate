@@ -179,7 +179,7 @@ void main() {
     final title = '[IMG $stamp] 정자동 채광 좋은 원룸';
     await _tap(tester, find.text('글쓰기'));
     await _pumpUntil(tester, find.text('무엇을 올릴까요?'));
-    await _tap(tester, find.text('부동산 / 주거 등록'));
+    await _tap(tester, find.text('룸메·주거 등록'));
     await _pumpUntil(tester, find.text('완료'));
     await _tap(tester, find.byKey(const ValueKey('image-add')));
     await _pumpUntil(tester, find.textContaining('앨범에서 선택'));
