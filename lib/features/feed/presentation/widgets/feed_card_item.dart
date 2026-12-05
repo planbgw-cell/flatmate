@@ -9,6 +9,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../domain/models/feed_extra_meta.dart';
 import '../../domain/models/feed_item.dart';
 import '../../domain/models/region.dart';
+import '../feed_share.dart';
 import '../providers/feed_provider.dart';
 import 'feed_thumbnail.dart';
 import 'festival_badge.dart';
@@ -173,6 +174,32 @@ class FeedCardItem extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.titleMedium,
                         ),
+                      ),
+                      PopupMenuButton<String>(
+                        key: ValueKey('feed-more-${item.id}'),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        tooltip: '더보기',
+                        icon: const Icon(
+                          Icons.more_vert,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                        onSelected: (value) {
+                          if (value == 'share') {
+                            shareFeed(context, ref, item);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            key: ValueKey('feed-menu-share-${item.id}'),
+                            value: 'share',
+                            child: const Text('공유하기'),
+                          ),
+                        ],
                       ),
                     ],
                   ),

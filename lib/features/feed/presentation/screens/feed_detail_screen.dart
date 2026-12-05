@@ -16,6 +16,7 @@ import '../../../map_around/presentation/providers/map_around_provider.dart';
 import '../../domain/models/feed_extra_meta.dart';
 import '../../domain/models/feed_item.dart';
 import '../feed_actions.dart';
+import '../feed_share.dart';
 import '../providers/feed_provider.dart';
 import '../widgets/author_profile_card.dart';
 import '../widgets/category_detail_card.dart';
@@ -111,8 +112,7 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
         FeedCategory.all => null,
       };
 
-  /// [⋮]: author gets 게시글 수정 / 거래 상태 변경 / 게시글 삭제; others
-  /// 신고하기 / 작성자 차단하기.
+  /// [⋮]: 공유하기 first; author gets edit/status/delete; others report/block.
   Future<void> _onMore(FeedItem item) async {
     final me = ref.read(currentUserIdProvider);
     final isAuthor = me != null && item.authorId == me;
@@ -122,56 +122,64 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: isAuthor
-              ? [
-                  if (editRoute != null)
-                    ListTile(
-                      key: const ValueKey('menu-edit'),
-                      leading: const Icon(Icons.edit_outlined),
-                      title: const Text('게시글 수정'),
-                      onTap: () => Navigator.pop(context, 'edit'),
-                    ),
-                  ListTile(
-                    key: const ValueKey('menu-trade-status'),
-                    leading: const Icon(Icons.swap_horiz),
-                    title: const Text('거래 상태 변경'),
-                    onTap: () => Navigator.pop(context, 'status'),
+          children: [
+            ListTile(
+              key: const ValueKey('menu-share'),
+              leading: const Icon(Icons.ios_share_rounded),
+              title: const Text('공유하기'),
+              onTap: () => Navigator.pop(context, 'share'),
+            ),
+            if (isAuthor) ...[
+              if (editRoute != null)
+                ListTile(
+                  key: const ValueKey('menu-edit'),
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('게시글 수정'),
+                  onTap: () => Navigator.pop(context, 'edit'),
+                ),
+              ListTile(
+                key: const ValueKey('menu-trade-status'),
+                leading: const Icon(Icons.swap_horiz),
+                title: const Text('거래 상태 변경'),
+                onTap: () => Navigator.pop(context, 'status'),
+              ),
+              ListTile(
+                key: const ValueKey('menu-delete'),
+                leading: const Icon(Icons.delete_outline,
+                    color: AppColors.error),
+                title: const Text(
+                  '게시글 삭제',
+                  style: TextStyle(color: AppColors.error),
+                ),
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+            ] else ...[
+              ListTile(
+                key: const ValueKey('menu-report'),
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('신고하기'),
+                onTap: () => Navigator.pop(context, 'report'),
+              ),
+              // Public data (LH 마이홈, 한국관광공사) has no user to block.
+              if (item.authorId != null && !item.isPublicData)
+                ListTile(
+                  key: const ValueKey('menu-block'),
+                  leading: const Icon(Icons.block, color: AppColors.error),
+                  title: const Text(
+                    '작성자 차단하기',
+                    style: TextStyle(color: AppColors.error),
                   ),
-                  ListTile(
-                    key: const ValueKey('menu-delete'),
-                    leading: const Icon(Icons.delete_outline,
-                        color: AppColors.error),
-                    title: const Text(
-                      '게시글 삭제',
-                      style: TextStyle(color: AppColors.error),
-                    ),
-                    onTap: () => Navigator.pop(context, 'delete'),
-                  ),
-                ]
-              : [
-                  ListTile(
-                    key: const ValueKey('menu-report'),
-                    leading: const Icon(Icons.flag_outlined),
-                    title: const Text('신고하기'),
-                    onTap: () => Navigator.pop(context, 'report'),
-                  ),
-                  // Public data (LH 마이홈, 한국관광공사) has no user to block.
-                  if (item.authorId != null && !item.isPublicData)
-                    ListTile(
-                      key: const ValueKey('menu-block'),
-                      leading: const Icon(Icons.block, color: AppColors.error),
-                      title: const Text(
-                        '작성자 차단하기',
-                        style: TextStyle(color: AppColors.error),
-                      ),
-                      onTap: () => Navigator.pop(context, 'block'),
-                    ),
-                ],
+                  onTap: () => Navigator.pop(context, 'block'),
+                ),
+            ],
+          ],
         ),
       ),
     );
     if (!mounted || action == null) return;
     switch (action) {
+      case 'share':
+        await shareFeed(context, ref, item);
       case 'edit':
         final updated = await context.push<FeedItem>(editRoute!, extra: item);
         if (updated != null && mounted) setState(() => _galleryIndex = 0);
@@ -362,12 +370,9 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
               ),
               actions: [
                 IconButton(
+                  key: const ValueKey('detail-share'),
                   icon: Icon(Icons.ios_share_rounded, color: iconColor),
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('공유 기능은 곧 추가됩니다.')),
-                    );
-                  },
+                  onPressed: () => shareFeed(context, ref, item),
                 ),
                 IconButton(
                   key: const ValueKey('detail-more'),
