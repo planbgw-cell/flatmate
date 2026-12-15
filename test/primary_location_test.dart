@@ -79,6 +79,21 @@ class _FakeAuthRepository implements AuthRepository {
     primary = catalog[locationId];
     return _user;
   }
+
+  @override
+  Future<AuthUser> updateNickname(String nickname) async =>
+      _user.copyWith(nickname: nickname);
+
+  @override
+  Future<AuthUser> updateProfileImage(String filePath) async =>
+      _user.copyWith(profileImage: 'https://example.com/p.jpg');
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String newPasswordConfirm,
+  }) async {}
 }
 
 Future<void> _settle() => Future<void>.delayed(Duration.zero);

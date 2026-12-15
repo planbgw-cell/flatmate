@@ -23,15 +23,22 @@ class AuthUser {
   /// When the primary dong was last set (GPS / map / signup).
   final DateTime? locationVerifiedAt;
 
-  AuthUser copyWith({LocationItem? primaryLocation}) {
+  AuthUser copyWith({
+    String? nickname,
+    String? profileImage,
+    bool clearProfileImage = false,
+    LocationItem? primaryLocation,
+    DateTime? locationVerifiedAt,
+  }) {
     return AuthUser(
       id: id,
       email: email,
-      nickname: nickname,
-      profileImage: profileImage,
+      nickname: nickname ?? this.nickname,
+      profileImage:
+          clearProfileImage ? null : (profileImage ?? this.profileImage),
       createdAt: createdAt,
       primaryLocation: primaryLocation ?? this.primaryLocation,
-      locationVerifiedAt: locationVerifiedAt,
+      locationVerifiedAt: locationVerifiedAt ?? this.locationVerifiedAt,
     );
   }
 }

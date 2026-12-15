@@ -69,4 +69,74 @@ class MockAuthRepository implements AuthRepository {
     await Future<void>.delayed(const Duration(milliseconds: 150));
     return getMe();
   }
+
+  /// When set, [updateNickname] throws 409 if the value equals this.
+  String? reservedNickname = 'taken';
+
+  @override
+  Future<AuthUser> updateNickname(String nickname) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    if (nickname == reservedNickname) {
+      throw const ApiException(
+        message: '이미 사용 중인 닉네임이에요.',
+        statusCode: 409,
+      );
+    }
+    final current = await getMe();
+    final updated = current.copyWith(nickname: nickname);
+    _current = updated;
+    _syncAccount(updated);
+    return updated;
+  }
+
+  @override
+  Future<AuthUser> updateProfileImage(String filePath) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final current = await getMe();
+    final updated = current.copyWith(
+      profileImage:
+          'https://picsum.photos/seed/profile${DateTime.now().millisecondsSinceEpoch}/200',
+    );
+    _current = updated;
+    _syncAccount(updated);
+    return updated;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String newPasswordConfirm,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    if (newPassword != newPasswordConfirm) {
+      throw const ApiException(
+        message: '새 비밀번호가 일치하지 않아요.',
+        statusCode: 422,
+      );
+    }
+    if (newPassword == currentPassword) {
+      throw const ApiException(
+        message: '새 비밀번호는 현재 비밀번호와 달라야 해요.',
+        statusCode: 422,
+      );
+    }
+    final email = _current?.email;
+    final account = email == null ? null : _accounts[email];
+    if (account != null && account.password != currentPassword) {
+      throw const ApiException(
+        message: '현재 비밀번호가 올바르지 않아요.',
+        statusCode: 400,
+      );
+    }
+    if (email != null && account != null) {
+      _accounts[email] = (password: newPassword, user: account.user);
+    }
+  }
+
+  void _syncAccount(AuthUser user) {
+    final entry = _accounts[user.email];
+    if (entry == null) return;
+    _accounts[user.email] = (password: entry.password, user: user);
+  }
 }

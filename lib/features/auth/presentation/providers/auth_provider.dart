@@ -108,6 +108,31 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
     }
   }
 
+  Future<AuthUser> updateNickname(String nickname) async {
+    final user = await _repo.updateNickname(nickname);
+    state = AsyncData(user);
+    return user;
+  }
+
+  Future<AuthUser> updateProfileImage(String filePath) async {
+    final user = await _repo.updateProfileImage(filePath);
+    state = AsyncData(user);
+    return user;
+  }
+
+  /// Keeps the JWT; only the password on the server changes.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String newPasswordConfirm,
+  }) {
+    return _repo.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      newPasswordConfirm: newPasswordConfirm,
+    );
+  }
+
   Future<void> logout() async {
     await _tokens.clear();
     state = const AsyncData(null);

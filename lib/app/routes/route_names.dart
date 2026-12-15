@@ -13,6 +13,7 @@ abstract final class RouteNames {
   static const notices = '/notices';
   static const noticeDetail = '/notices/detail';
   static const myPage = '/mypage';
+  static const profileEdit = '/mypage/profile-edit';
   static const blockedUsers = '/mypage/blocked';
   static const postCreateRealEstate = '/post/create/real-estate';
   static const postCreateJob = '/post/create/job';

@@ -27,6 +27,7 @@ class AuthTextField extends StatefulWidget {
     this.onSubmitted,
   });
 
+
   final TextEditingController controller;
   final String label;
   final String? hint;

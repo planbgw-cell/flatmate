@@ -72,6 +72,12 @@ class ApiException implements Exception {
               : '입력값 검증에 실패했습니다.',
           statusCode: 422,
         ),
+      413 => ApiException(
+          message: fallback?.isNotEmpty == true
+              ? fallback!
+              : '파일 용량이 너무 커요. 10MB 이하로 올려 주세요.',
+          statusCode: 413,
+        ),
       500 || 502 || 503 => const ApiException(
           message: '서버에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.',
           statusCode: 500,

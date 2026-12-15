@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../domain/models/auth_user.dart';
@@ -75,6 +77,79 @@ class DioAuthRepository implements AuthRepository {
       data: {'location_id': locationId},
     );
     return authUserFromJson(_asMap(response.data));
+  }
+
+  @override
+  Future<AuthUser> updateNickname(String nickname) async {
+    try {
+      final response = await _api.patch<dynamic>(
+        '/auth/nickname',
+        data: {'nickname': nickname},
+      );
+      return authUserFromJson(_asMap(response.data));
+    } on ApiException catch (e) {
+      if (e.statusCode == 409) {
+        throw const ApiException(
+          message: '이미 사용 중인 닉네임이에요.',
+          statusCode: 409,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<AuthUser> updateProfileImage(String filePath) async {
+    final name = _fileName(filePath);
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(
+        filePath,
+        filename: name,
+        contentType: DioMediaType('image', _subtype(name)),
+      ),
+    });
+    final response = await _api.put<dynamic>('/auth/profile-image', data: form);
+    return authUserFromJson(_asMap(response.data));
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String newPasswordConfirm,
+  }) async {
+    try {
+      await _api.post<dynamic>(
+        '/auth/password',
+        data: {
+          'current_password': currentPassword,
+          'new_password': newPassword,
+          'new_password_confirm': newPasswordConfirm,
+        },
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 400) {
+        throw const ApiException(
+          message: '현재 비밀번호가 올바르지 않아요.',
+          statusCode: 400,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  static String _fileName(String path) {
+    final name = path.split(RegExp(r'[/\\]')).last;
+    final lower = name.toLowerCase();
+    const allowed = ['.jpg', '.jpeg', '.png', '.webp'];
+    return allowed.any(lower.endsWith) ? name : '$name.jpg';
+  }
+
+  static String _subtype(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.png')) return 'png';
+    if (lower.endsWith('.webp')) return 'webp';
+    return 'jpeg';
   }
 
   Map<String, dynamic> _asMap(dynamic data) {

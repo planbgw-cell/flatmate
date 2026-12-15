@@ -76,6 +76,21 @@ class _RecordingAuth implements AuthRepository {
 
   @override
   Future<AuthUser> updateLocation(int locationId) async => _user;
+
+  @override
+  Future<AuthUser> updateNickname(String nickname) async =>
+      _user.copyWith(nickname: nickname);
+
+  @override
+  Future<AuthUser> updateProfileImage(String filePath) async =>
+      _user.copyWith(profileImage: 'https://example.com/p.jpg');
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String newPasswordConfirm,
+  }) async {}
 }
 
 void main() {

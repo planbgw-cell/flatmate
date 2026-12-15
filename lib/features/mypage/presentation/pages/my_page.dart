@@ -332,15 +332,30 @@ class _ProfileHeader extends ConsumerWidget {
                 ],
               ),
             ),
-            TextButton(
-              key: const ValueKey('profile-change-dong'),
-              onPressed: () => showLocationSelectModal(context),
-              child: Text(
-                '동네 변경',
-                style: AppTypography.bodyMedium.copyWith(
-                  color: AppColors.primary,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                TextButton(
+                  key: const ValueKey('profile-edit'),
+                  onPressed: () => context.push(RouteNames.profileEdit),
+                  child: Text(
+                    '프로필 수정',
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: AppColors.primary,
+                    ),
+                  ),
                 ),
-              ),
+                TextButton(
+                  key: const ValueKey('profile-change-dong'),
+                  onPressed: () => showLocationSelectModal(context),
+                  child: Text(
+                    '동네 변경',
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
