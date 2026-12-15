@@ -1,5 +1,7 @@
+import 'package:flatmate_app/app/config/app_config.dart';
 import 'package:flatmate_app/core/auth/token_storage.dart';
 import 'package:flatmate_app/core/network/api_exception.dart';
+import 'package:flatmate_app/features/auth/data/mappers/auth_mapper.dart';
 import 'package:flatmate_app/features/auth/data/repositories/mock_auth_repository.dart';
 import 'package:flatmate_app/features/auth/domain/nickname_rules.dart';
 import 'package:flatmate_app/features/auth/presentation/providers/auth_provider.dart';
@@ -21,6 +23,28 @@ void main() {
       expect(NicknameRules.validate('bad!'), isNotNull);
       expect(NicknameRules.validate('a' * 51), isNotNull);
     });
+  });
+
+  test('authUserFromJson resolves relative profile_image URLs', () {
+    final user = authUserFromJson({
+      'id': 1,
+      'email': 'a@b.c',
+      'nickname': '이웃',
+      'profile_image': '/static/images/p.png',
+    });
+    final base = Uri.parse(AppConfig.resolve().apiBaseUrl);
+    expect(user.profileImage, isNotNull);
+    expect(user.profileImage, startsWith('${base.scheme}://${base.host}'));
+    expect(user.profileImage, endsWith('/static/images/p.png'));
+    expect(
+      authUserFromJson({
+        'id': 1,
+        'email': 'a@b.c',
+        'nickname': '이웃',
+        'profile_image': null,
+      }).profileImage,
+      isNull,
+    );
   });
 
   group('auth profile updates', () {

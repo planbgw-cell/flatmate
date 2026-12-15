@@ -79,10 +79,11 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     try {
       final user =
           await ref.read(authProvider.notifier).updateProfileImage(file.path);
-      if (previousUrl != null &&
-          previousUrl.isNotEmpty &&
-          previousUrl != user.profileImage) {
-        await CachedNetworkImage.evictFromCache(previousUrl);
+      // Same path overwrite or relative→absolute swap: drop both cache keys.
+      for (final url in {previousUrl, user.profileImage}) {
+        if (url != null && url.isNotEmpty) {
+          await CachedNetworkImage.evictFromCache(url);
+        }
       }
       if (!mounted) return;
       setState(() => _pickedImage = null);
@@ -199,7 +200,10 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
               alignment: Alignment.bottomRight,
               children: [
                 CircleAvatar(
-                  key: const ValueKey('profile-edit-avatar'),
+                  // Key includes URL so provider rebuilds after upload.
+                  key: ValueKey(
+                    'profile-edit-avatar-${_pickedImage?.path ?? networkAvatar}',
+                  ),
                   radius: 48,
                   backgroundColor: AppColors.primaryContainer,
                   backgroundImage: _pickedImage != null

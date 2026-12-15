@@ -1,13 +1,15 @@
+import '../../../../core/network/media_url.dart';
 import '../../../location/data/mappers/location_mapper.dart';
 import '../../domain/models/auth_user.dart';
 
 AuthUser authUserFromJson(Map<String, dynamic> json) {
   final primary = json['primary_location'];
+  final image = resolveMediaUrl(json['profile_image']?.toString());
   return AuthUser(
     id: json['id']?.toString() ?? '',
     email: json['email']?.toString() ?? '',
     nickname: json['nickname']?.toString() ?? '',
-    profileImage: json['profile_image']?.toString(),
+    profileImage: image.isEmpty ? null : image,
     createdAt: DateTime.tryParse(json['created_at']?.toString() ?? ''),
     primaryLocation: primary is Map
         ? locationItemFromJson(Map<String, dynamic>.from(primary))

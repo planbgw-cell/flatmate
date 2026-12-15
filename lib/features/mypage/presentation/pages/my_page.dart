@@ -297,6 +297,7 @@ class _ProfileHeader extends ConsumerWidget {
         child: Row(
           children: [
             CircleAvatar(
+              key: ValueKey('profile-avatar-${avatar ?? 'none'}'),
               radius: 28,
               backgroundColor: AppColors.primaryContainer,
               backgroundImage:
