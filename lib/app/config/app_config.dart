@@ -47,7 +47,7 @@ class AppConfig {
 
   static const production = AppConfig(
     environment: AppEnvironment.production,
-    apiBaseUrl: 'https://api.flatmate.app/api/v1',
+    apiBaseUrl: 'https://api.flatmate.kr/api/v1',
     appName: 'Flatmate',
     useMockApi: false,
   );
