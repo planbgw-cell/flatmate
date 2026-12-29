@@ -6,19 +6,28 @@ import '../domain/models/feed_item.dart';
 
 /// Builds plain-text share payloads for a feed post.
 abstract final class FeedShareHelper {
-  static const baseUrl = 'https://flatmate.kr/feeds';
+  static const baseUrl = 'https://flatmate.kr';
 
-  static String buildUrl(String id) => '$baseUrl/$id';
+  /// Public web page, also opened by the app as an App Link: `/promo/{id}`
+  /// for promotions (never the negative feed id), else `/feeds/{id}`.
+  static String buildUrl(FeedItem item) {
+    final promotionId = item.promotionId;
+    return promotionId != null
+        ? '$baseUrl/promo/$promotionId'
+        : '$baseUrl/feeds/${item.id}';
+  }
 
   /// Three-line body: brand+category+title, neighborhood, public web URL.
   static String buildText(FeedItem item) {
-    final category = item.category == FeedCategory.all
-        ? FeedCategory.market.label
-        : item.category.label;
+    final category = item.isPromotion
+        ? item.promotionBadgeLabel
+        : item.category == FeedCategory.all
+            ? FeedCategory.market.label
+            : item.category.label;
     final lines = <String>[
       '[플랫메이트 · $category] ${item.title}',
       if (item.neighborhood.trim().isNotEmpty) item.neighborhood.trim(),
-      buildUrl(item.id),
+      buildUrl(item),
     ];
     return lines.join('\n');
   }

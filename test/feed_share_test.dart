@@ -31,8 +31,17 @@ void main() {
   group('FeedShareHelper', () {
     test('buildUrl uses the public web path', () {
       expect(
-        FeedShareHelper.buildUrl('99'),
+        FeedShareHelper.buildUrl(_item(id: '99')),
         'https://flatmate.kr/feeds/99',
+      );
+    });
+
+    test('promotion shares /promo/{id}, never the negative feed id', () {
+      expect(
+        FeedShareHelper.buildText(_item(id: '-2', title: '블록타운 홍보')),
+        '[플랫메이트 · 홍보] 블록타운 홍보\n'
+        '정자동\n'
+        'https://flatmate.kr/promo/2',
       );
     });
 
