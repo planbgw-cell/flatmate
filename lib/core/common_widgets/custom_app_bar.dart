@@ -62,7 +62,9 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
               onPressed: onSearchTap,
             ),
             IconButton(
+              key: const ValueKey('feed-notification-button'),
               icon: Badge(
+                key: const ValueKey('feed-notification-badge'),
                 isLabelVisible: notificationBadge,
                 smallSize: 8,
                 child: const Icon(

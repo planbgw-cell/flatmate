@@ -12,6 +12,12 @@ abstract final class RouteNames {
   static const search = '/search';
   static const notices = '/notices';
   static const noticeDetail = '/notices/detail';
+
+  /// Notice by id (push / 알림함); loads the list since there is no detail API.
+  static const noticeById = '/notice/:id';
+
+  /// 인앱 알림함 (home bell).
+  static const notifications = '/notifications';
   static const myPage = '/mypage';
   static const profileEdit = '/mypage/profile-edit';
   static const blockedUsers = '/mypage/blocked';
@@ -34,4 +40,5 @@ abstract final class RouteNames {
       : Uri(path: login, queryParameters: {'from': from}).toString();
   static String shareFeedPath(String id) => '/share/feed/$id';
   static String feedDetailPath(String id) => '/feed/detail/$id';
+  static String noticeByIdPath(int id) => '/notice/$id';
 }

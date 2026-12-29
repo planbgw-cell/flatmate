@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/auth/token_storage.dart';
 import '../../core/di/injection.dart';
+import '../../core/push/push_target.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/profile_edit_screen.dart';
 import '../../features/auth/presentation/screens/sign_up_screen.dart';
@@ -20,8 +21,10 @@ import '../../features/post_create/presentation/screens/general_create_screen.da
 import '../../features/post_create/presentation/screens/job_create_screen.dart';
 import '../../features/post_create/presentation/screens/real_estate_create_screen.dart';
 import '../../features/notice/domain/notice.dart';
+import '../../features/notice/presentation/screens/notice_by_id_page.dart';
 import '../../features/notice/presentation/screens/notice_detail_screen.dart';
 import '../../features/notice/presentation/screens/notice_list_screen.dart';
+import '../../features/notifications/presentation/notification_inbox_screen.dart';
 import '../../features/search/presentation/screens/search_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
 import 'route_names.dart';
@@ -68,11 +71,22 @@ FeedItem? _editTarget(GoRouterState state) {
   return extra is FeedItem ? extra : null;
 }
 
+/// `https://flatmate.kr/...` link that launched the app, if any.
+Uri? launchAppLink() {
+  final uri = Uri.tryParse(
+    WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+  );
+  return uri != null && PushTarget.isAppLink(uri) ? uri : null;
+}
+
 GoRouter createAppRouter({String? initialLocation}) {
   final tokens = sl<TokenStorage>();
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: initialLocation ?? RouteNames.splash,
+    // Launched by an App Link: still start at the splash; FlatmateApp queues
+    // the link and the splash opens it on top of home.
+    overridePlatformDefaultLocation: launchAppLink() != null,
     refreshListenable: _SessionLossListenable(tokens),
     redirect: (context, state) {
       final path = state.uri.path;
@@ -175,6 +189,18 @@ GoRouter createAppRouter({String? initialLocation}) {
             state.extra is Notice ? null : RouteNames.notices,
         builder: (context, state) =>
             NoticeDetailScreen(notice: state.extra! as Notice),
+      ),
+      GoRoute(
+        path: RouteNames.noticeById,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => NoticeByIdPage(
+          noticeId: int.tryParse(state.pathParameters['id']!) ?? 0,
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.notifications,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const NotificationInboxScreen(),
       ),
       GoRoute(
         path: RouteNames.profileEdit,

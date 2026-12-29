@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Flatmate"
         android:name="${applicationName}"
@@ -28,19 +29,25 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Deep links: https://flatmate.app/share/feed/{id} -->
+            <!-- App Links: https://flatmate.kr/{feed,feeds,promo}/{id}
+                 (parsed by PushTarget.fromUri; verified by the site's
+                 /.well-known/assetlinks.json). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data
                     android:scheme="https"
-                    android:host="flatmate.app"
-                    android:pathPrefix="/share/feed"/>
+                    android:host="flatmate.kr"
+                    android:pathPrefix="/feed/"/>
                 <data
                     android:scheme="https"
-                    android:host="flatmate.app"
-                    android:pathPrefix="/feed/detail"/>
+                    android:host="flatmate.kr"
+                    android:pathPrefix="/feeds/"/>
+                <data
+                    android:scheme="https"
+                    android:host="flatmate.kr"
+                    android:pathPrefix="/promo/"/>
             </intent-filter>
             <!-- Custom scheme: flatmate://share/feed/{id} -->
             <intent-filter>
@@ -58,6 +65,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- FCM notification messages; created in PushMessaging.init(). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="flatmate_default" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

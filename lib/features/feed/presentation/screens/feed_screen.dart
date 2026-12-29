@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/routes/route_names.dart';
 import '../../../../core/common_widgets/custom_app_bar.dart';
 import '../../../../core/common_widgets/skeleton_card.dart';
+import '../../../../core/push/push_inbox.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -31,14 +32,21 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   final _scrollController = ScrollController();
   bool _chromeVisible = true;
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    // Pushes received in the background are stored by another isolate.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.read(pushInboxProvider.notifier).reload(),
+    );
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
@@ -74,9 +82,10 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       appBar: CustomAppBar(
         locationName: location.displayName,
         visible: _chromeVisible,
-        notificationBadge: true,
+        notificationBadge: ref.watch(pushInboxHasUnseenProvider),
         onLocationTap: () => showLocationSelectModal(context),
         onSearchTap: () => context.push(RouteNames.search),
+        onNotificationTap: () => context.push(RouteNames.notifications),
       ),
       body: NotificationListener<UserScrollNotification>(
         onNotification: (notification) {

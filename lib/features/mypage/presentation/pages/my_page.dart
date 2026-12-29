@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/route_names.dart';
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/push/push_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -522,6 +523,27 @@ class _FooterSection extends ConsumerWidget {
             onTap: () => context.push(RouteNames.blockedUsers),
           ),
         const _LegalLinksSection(),
+        if (showAccountActions)
+          SwitchListTile(
+            key: const ValueKey('mypage-push-toggle'),
+            dense: true,
+            secondary: const Icon(
+              Icons.notifications_none,
+              color: AppColors.iconMuted,
+            ),
+            title: Text('푸시 알림', style: AppTypography.bodyLarge),
+            activeThumbColor: AppColors.primary,
+            value: ref.watch(pushEnabledProvider),
+            onChanged: (enabled) async {
+              final ok = await ref
+                  .read(pushControllerProvider.notifier)
+                  .setEnabled(enabled);
+              if (ok || !context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('기기 설정에서 알림을 허용해 주세요.')),
+              );
+            },
+          ),
         if (showAccountActions)
           ListTile(
             key: const ValueKey('menu-logout'),

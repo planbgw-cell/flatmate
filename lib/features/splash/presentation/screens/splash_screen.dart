@@ -6,6 +6,7 @@ import '../../../../app/config/app_config.dart';
 import '../../../../app/routes/route_names.dart';
 import '../../../../core/auth/token_storage.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/push/push_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -55,6 +56,11 @@ class _SplashScreenState extends State<SplashScreen>
     // Real API: first launch starts at login (sign-up → JWT); mock stays open.
     final mustLogin = !signedIn && !sl<AppConfig>().useMockApi;
     context.go(mustLogin ? RouteNames.login : RouteNames.home);
+    // App launched from a notification: open its detail on top (detail
+    // routes are public, so this works before login too).
+    final pushRoute =
+        container.read(pushControllerProvider.notifier).takePendingRoute();
+    if (pushRoute != null) context.push(pushRoute);
   }
 
   @override
