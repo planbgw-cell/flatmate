@@ -87,7 +87,8 @@ class DioChatRepository implements ChatRepository {
     if (item.authorId == _me) {
       throw const ApiException(message: '내가 쓴 글에는 채팅을 시작할 수 없어요.');
     }
-    final feedId = int.tryParse(item.id);
+    // Promotion ids are negative and not real feeds: advertiser chat only.
+    final feedId = item.isPromotion ? null : int.tryParse(item.id);
     final response = await _api.post<dynamic>(
       '/chats/rooms',
       data: {'peer_id': peerId, 'feed_id': ?feedId},

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/common_widgets/category_badge.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -31,6 +32,11 @@ class MyFeedTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final promo = item.isPromotion;
+    final origin = promo ? item.authorName : item.neighborhood;
+    final price = promo
+        ? item.extraMeta['benefit_text']?.toString().trim() ?? ''
+        : item.priceOrCondition;
     final row = InkWell(
       onTap: onTap,
       borderRadius: asCard
@@ -58,7 +64,14 @@ class MyFeedTile extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      if (showClosedBadge &&
+                      if (promo) ...[
+                        CategoryBadge(
+                          key: ValueKey('my-promo-badge-${item.id}'),
+                          label: item.promotionBadgeLabel,
+                          dense: true,
+                        ),
+                        const SizedBox(width: 6),
+                      ] else if (showClosedBadge &&
                           item.tradeStatus == TradeStatus.completed) ...[
                         const _ClosedBadge(),
                         const SizedBox(width: 6),
@@ -82,18 +95,21 @@ class MyFeedTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     [
-                      if (item.neighborhood.isNotEmpty) item.neighborhood,
+                      if (origin.isNotEmpty) origin,
                       DateFormatter.relative(item.postedAt),
                     ].join(' · '),
+                    key: ValueKey('my-feed-meta-${item.id}'),
                     style: AppTypography.caption,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    item.priceOrCondition,
-                    style: AppTypography.bodyLarge.copyWith(
-                      fontWeight: FontWeight.w700,
+                  if (!promo || price.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      price,
+                      style: AppTypography.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

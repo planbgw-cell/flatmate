@@ -95,6 +95,21 @@ FeedItem feedItemFromJson(Map<String, dynamic> json) {
       DateTime.tryParse(json['created_at']?.toString() ?? '') ??
       DateTime.now();
 
+  final landing = _nonEmpty(json['landing_url']) ?? _nonEmpty(meta['landing_url']);
+  final isPromotion = json['source'] == 'PROMOTION' ||
+      (int.tryParse('${json['id']}') ?? 0) < 0 ||
+      meta['is_promotion'] == true;
+  final nickname = _nonEmpty(json['author_nickname']) ??
+      _nonEmpty(meta['author_nickname']);
+  // Promotions show the business (FeedOut carries it as `source_name`), not
+  // the linked advertiser account.
+  final authorName = isPromotion
+      ? _nonEmpty(json['business_name']) ??
+          _nonEmpty(meta['business_name']) ??
+          _nonEmpty(json['source_name']) ??
+          nickname
+      : nickname ?? _nonEmpty(json['source_name']);
+
   return FeedItem(
     id: json['id']?.toString() ?? '',
     title: json['title']?.toString() ?? '',
@@ -121,23 +136,59 @@ FeedItem feedItemFromJson(Map<String, dynamic> json) {
     category: category,
     badges: typed.isStructured ? typed.badges : legacyBadges,
     isBumped: meta['is_bumped'] as bool? ?? false,
-    description: json['content']?.toString() ?? '',
+    description: _nonEmpty(json['content']) == null
+        ? json['summary']?.toString() ?? ''
+        : json['content'].toString(),
     // Collected (external) feeds have no author → "이웃".
-    authorName: _nonEmpty(json['author_nickname']) ??
-        _nonEmpty(meta['author_nickname']) ??
-        _nonEmpty(json['source_name']) ??
-        '이웃',
+    authorName: authorName ?? '이웃',
     authorAvatarUrl: _nonEmpty(
       resolveMediaUrl(json['author_profile_image']?.toString()),
     ),
-    authorId: json['author_id']?.toString(),
+    // Promotions carry the advertiser as `author_user_id` instead.
+    authorId: _nonEmpty(json['author_id']) ??
+        _nonEmpty(json['author_user_id']) ??
+        _nonEmpty(meta['author_user_id']),
     ctaLabel: meta['cta_label']?.toString() ??
         (category == FeedCategory.job ? '지원하기' : '채팅하기'),
     detailMeta: typed.isStructured
         ? {for (final row in typed.rows) row.label: row.value}
         : legacyDetail,
     extraMeta: meta,
+    source: _nonEmpty(json['source']),
+    landingUrl: landing == null ? null : resolveMediaUrl(landing),
   );
+}
+
+/// `PromotionPublicOut` (`GET /promotions/{id}`) → [FeedItem] with the same
+/// negative id the feed list uses (`-{promotion id}`).
+FeedItem feedItemFromPromotionJson(Map<String, dynamic> json) {
+  final promotionId = (json['id'] as num?)?.toInt() ?? 0;
+  final summary = json['summary']?.toString() ?? '';
+  final body = json['detail_body']?.toString() ?? '';
+  return feedItemFromJson({
+    'id': -promotionId,
+    'source': 'PROMOTION',
+    'feed_type': 'GENERAL',
+    'title': json['title'],
+    'content': [summary, body].where((s) => s.trim().isNotEmpty).join('\n\n'),
+    'author_nickname': json['business_name'],
+    'source_name': json['business_name'],
+    'address': json['address'],
+    'lat': json['lat'],
+    'lng': json['lng'],
+    'thumbnail_url': json['thumbnail_url'],
+    'image_urls': json['gallery_urls'],
+    'author_user_id': json['author_user_id'],
+    'landing_url': json['landing_url'],
+    'extra_meta': {
+      'is_promotion': true,
+      'promotion_id': promotionId,
+      'badge_label': ?json['badge_label'],
+      'benefit_text': ?json['benefit_text'],
+      'target_url': ?json['target_url'],
+      'has_chat_owner': json['has_chat_owner'] == true,
+    },
+  });
 }
 
 /// `FeedUpdate` body for `PATCH /feeds/{id}` (all editable fields).

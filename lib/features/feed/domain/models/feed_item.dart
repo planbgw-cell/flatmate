@@ -92,6 +92,8 @@ class FeedItem {
     this.isPublicData = false,
     this.sourceName,
     this.address,
+    this.source,
+    this.landingUrl,
   });
 
   final String id;
@@ -136,6 +138,43 @@ class FeedItem {
 
   /// Server `address` (축제 장소 등).
   final String? address;
+
+  /// Server `source` (`PROMOTION`, `SEOUL_JOB`, …).
+  final String? source;
+
+  /// Promotion click-tracking URL (`/api/v1/promotions/{id}/go`).
+  final String? landingUrl;
+
+  /// 홍보 카드: `source == PROMOTION`, a negative id, or
+  /// `extra_meta.is_promotion`. These ids do not exist under `/feeds/{id}`.
+  bool get isPromotion =>
+      source == 'PROMOTION' ||
+      (int.tryParse(id) ?? 0) < 0 ||
+      extraMeta['is_promotion'] == true;
+
+  /// `GET /promotions/{id}` key; null unless [isPromotion].
+  int? get promotionId {
+    if (!isPromotion) return null;
+    final fromMeta = int.tryParse('${extraMeta['promotion_id'] ?? ''}');
+    if (fromMeta != null) return fromMeta;
+    final raw = int.tryParse(id);
+    return raw != null && raw < 0 ? -raw : null;
+  }
+
+  /// [landingUrl] first (counts the click), else an http(s) `target_url`.
+  String? get promotionLinkUrl {
+    final landing = landingUrl?.trim() ?? '';
+    if (landing.isNotEmpty) return landing;
+    final target = extraMeta['target_url']?.toString().trim() ?? '';
+    return target.startsWith('http') ? target : null;
+  }
+
+  /// Promotion label used instead of [category] (`GENERAL` → 나눔·공유):
+  /// `extra_meta.badge_label`, else 홍보.
+  String get promotionBadgeLabel {
+    final label = extraMeta['badge_label']?.toString().trim() ?? '';
+    return label.isEmpty ? '홍보' : label;
+  }
 
   /// 한국관광공사 축제 (`extra_meta.category == FESTIVAL`).
   bool get isFestival => extraMeta['category'] == 'FESTIVAL';
@@ -252,6 +291,8 @@ class FeedItem {
     bool? isPublicData,
     String? sourceName,
     String? address,
+    String? source,
+    String? landingUrl,
   }) {
     return FeedItem(
       id: id ?? this.id,
@@ -282,6 +323,8 @@ class FeedItem {
       isPublicData: isPublicData ?? this.isPublicData,
       sourceName: sourceName ?? this.sourceName,
       address: address ?? this.address,
+      source: source ?? this.source,
+      landingUrl: landingUrl ?? this.landingUrl,
     );
   }
 }

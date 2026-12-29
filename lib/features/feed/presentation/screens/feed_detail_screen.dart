@@ -115,7 +115,8 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
   /// [⋮]: 공유하기 first; author gets edit/status/delete; others report/block.
   Future<void> _onMore(FeedItem item) async {
     final me = ref.read(currentUserIdProvider);
-    final isAuthor = me != null && item.authorId == me;
+    // Promotions are managed by the advertiser outside `/feeds/{id}`.
+    final isAuthor = me != null && item.authorId == me && !item.isPromotion;
     final editRoute = _editRoute(item.category);
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -153,7 +154,7 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
                 ),
                 onTap: () => Navigator.pop(context, 'delete'),
               ),
-            ] else ...[
+            ] else if (!item.isPromotion) ...[
               ListTile(
                 key: const ValueKey('menu-report'),
                 leading: const Icon(Icons.flag_outlined),
@@ -274,6 +275,44 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
       secondaryKey: const ValueKey('detail-map-cta'),
       onSecondaryPressed: onInfo != null ? onMap : null,
     );
+  }
+
+  /// 홍보 카드: [채팅하기] (advertiser) + [지원 사이트 이동] (`/go`, counts the
+  /// click). Chat alone when there is no link.
+  Widget _promotionBar(FeedItem item, bool liked) {
+    final url = item.promotionLinkUrl;
+    final onApply = url == null ? null : () => _openApplySite(url);
+    void onChat() => _onPromotionChat(item);
+    return DetailBottomBar(
+      priceOrCondition: item.extraMeta['benefit_text']?.toString() ?? '',
+      liked: liked,
+      onLikeToggle: () => toggleFeedLike(context, ref, item.id),
+      ctaLabel: onApply != null ? '지원 사이트 이동' : '채팅하기',
+      ctaKey: ValueKey(onApply != null ? 'detail-apply-cta' : 'detail-chat-cta'),
+      onCtaPressed: onApply ?? onChat,
+      secondaryLabel: onApply != null ? '채팅하기' : null,
+      secondaryKey: const ValueKey('detail-chat-cta'),
+      onSecondaryPressed: onApply != null ? onChat : null,
+    );
+  }
+
+  /// Advertiser 1:1 chat; no room without a valid, non-self advertiser.
+  Future<void> _onPromotionChat(FeedItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (int.tryParse(item.authorId ?? '') == null) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('채팅 상담이 준비되지 않은 홍보예요.')),
+      );
+      return;
+    }
+    if (!await ensureSession(context, ref) || !mounted) return;
+    if (item.authorId == ref.read(currentUserIdProvider)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('내 홍보에는 채팅을 시작할 수 없어요.')),
+      );
+      return;
+    }
+    await _onCta(item);
   }
 
   /// 공공 주거 공고: the notice / 청약 site in the external browser.
@@ -422,8 +461,10 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${item.category.label} · ${DateFormatter.relative(item.postedAt)}'
+                      '${item.isPromotion ? item.promotionBadgeLabel : item.category.label}'
+                      ' · ${DateFormatter.relative(item.postedAt)}'
                       '${item.isBumped ? ' · 끌올' : ''}',
+                      key: const ValueKey('detail-category-line'),
                       style: AppTypography.bodyMedium,
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -501,6 +542,7 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
                         item.description.isEmpty
                             ? '상세 설명이 곧 등록됩니다.'
                             : item.description,
+                        key: const ValueKey('detail-description'),
                         style: AppTypography.bodyLarge.copyWith(height: 1.55),
                       ),
                     if (notice != null) ...[
@@ -530,6 +572,7 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
                     if (notice == null &&
                         job == null &&
                         share == null &&
+                        !item.isPromotion &&
                         (item.detailMeta.isNotEmpty ||
                             item.extraMeta.isNotEmpty)) ...[
                       const SizedBox(height: AppSpacing.lg),
@@ -581,6 +624,8 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
             ? _publicJobBar(item, job, fav.isFavorite)
             : share != null
             ? _publicShareBar(item, share, fav.isFavorite)
+            : item.isPromotion
+            ? _promotionBar(item, fav.isFavorite)
             : item.isPublicData
             ? DetailBottomBar(
                 priceOrCondition: FeedExtraMeta(item.category, item.extraMeta)

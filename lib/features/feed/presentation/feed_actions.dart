@@ -15,6 +15,15 @@ import 'providers/feed_provider.dart';
 String _errorText(Object error, String fallback) =>
     error is ApiException ? error.message : fallback;
 
+/// Shown instead of the generic 404 text for paused / expired promotions.
+const promotionEndedMessage = '종료되었거나 노출이 중단된 홍보예요.';
+
+/// A 404 on a promotion (negative id) means it is no longer shown.
+bool isEndedPromotionError(Object error, String feedId) =>
+    error is ApiException &&
+    error.statusCode == 404 &&
+    (int.tryParse(feedId) ?? 0) < 0;
+
 /// Pushes the login screen for guests; `true` once a session exists.
 Future<bool> ensureSession(BuildContext context, WidgetRef ref) async {
   if (ref.read(tokenStorageProvider).hasSession) return true;
@@ -34,7 +43,13 @@ Future<void> toggleFeedLike(
     await ref.read(favoriteItemProvider(feedId).notifier).toggle();
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text(_errorText(e, '관심 등록에 실패했어요.'))),
+      SnackBar(
+        content: Text(
+          isEndedPromotionError(e, feedId)
+              ? promotionEndedMessage
+              : _errorText(e, '관심 등록에 실패했어요.'),
+        ),
+      ),
     );
   }
 }

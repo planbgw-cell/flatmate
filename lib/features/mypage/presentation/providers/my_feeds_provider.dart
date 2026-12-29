@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../../core/network/api_exception.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../feed/domain/models/feed_item.dart';
 import '../../../feed/presentation/providers/feed_provider.dart';
@@ -151,6 +152,17 @@ class MyLikesNotifier extends AsyncNotifier<List<FeedItem>> {
           .read(favoriteItemProvider(item.id).notifier)
           .sync(isLiked: result.isLiked, likeCount: result.likeCount);
       ref.read(feedMutationTickProvider.notifier).state++;
+    } on ApiException catch (e) {
+      // An ended promotion is gone server-side: treat it as unliked.
+      if (item.isPromotion && e.statusCode == 404) {
+        ref
+            .read(favoriteItemProvider(item.id).notifier)
+            .sync(isLiked: false, likeCount: 0);
+        ref.read(feedMutationTickProvider.notifier).state++;
+        return;
+      }
+      state = AsyncData(before);
+      rethrow;
     } catch (_) {
       state = AsyncData(before);
       rethrow;

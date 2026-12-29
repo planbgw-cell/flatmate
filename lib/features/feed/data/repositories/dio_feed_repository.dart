@@ -72,12 +72,39 @@ class DioFeedRepository implements FeedRepository {
   @override
   Future<FeedItem?> fetchById(String id) async {
     // Server ids are integers; legacy/mock ids (e.g. `f-101`) cannot exist.
-    if (int.tryParse(id) == null) return null;
+    final numericId = int.tryParse(id);
+    if (numericId == null) return null;
+    if (numericId < 0) return _fetchPromotion(id, numericId);
     try {
       final response = await _api.get<dynamic>('/feeds/$id');
       return _remember(_asMap(response.data));
     } on ApiException catch (e) {
       if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// Promotion cards (negative ids) have no `/feeds/{id}`: always
+  /// `GET /promotions/{promotion_id}` so ended (404) ones are detected; the
+  /// list copy only contributes the like state the promotion API lacks.
+  Future<FeedItem?> _fetchPromotion(String id, int numericId) async {
+    final cached = _cache[id];
+    try {
+      final response = await _api.get<dynamic>('/promotions/${-numericId}');
+      var item = feedItemFromPromotionJson(_asMap(response.data));
+      if (cached != null) {
+        item = item.copyWith(
+          isFavorite: cached.isFavorite,
+          likeCount: cached.likeCount,
+        );
+      }
+      _cache[item.id] = item;
+      return item;
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) {
+        _cache.remove(id);
+        return null;
+      }
       rethrow;
     }
   }

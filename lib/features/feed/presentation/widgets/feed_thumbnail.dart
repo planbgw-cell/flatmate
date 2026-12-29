@@ -66,7 +66,11 @@ class FeedPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final visual = feedVisual(item);
     final label = item.housingType?.label ??
-        (item.isFestival ? '축제' : item.category.label);
+        (item.isPromotion
+            ? item.promotionBadgeLabel
+            : item.isFestival
+                ? '축제'
+                : item.category.label);
     return Container(
       key: ValueKey('feed-placeholder-${item.id}'),
       color: visual.color.withValues(alpha: 0.12),
