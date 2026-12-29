@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/route_names.dart';
@@ -23,8 +24,6 @@ import '../widgets/my_feed_tile.dart';
 /// 마이플랫: 프로필 · 카테고리/상태 칩 · 내 글 · 하단 약관/로그아웃.
 class MyPage extends ConsumerWidget {
   const MyPage({super.key});
-
-  static const _appVersion = '1.0.0+1';
 
   static const _categoryChips = <FeedCategory>[
     FeedCategory.all,
@@ -560,12 +559,21 @@ class _FooterSection extends ConsumerWidget {
           ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-          child: Text(
-            '앱 버전 ${MyPage._appVersion}',
-            key: const ValueKey('app-version'),
-            style: AppTypography.caption.copyWith(
-              color: AppColors.textHint,
-            ),
+          child: FutureBuilder<PackageInfo>(
+            future: PackageInfo.fromPlatform(),
+            builder: (context, snapshot) {
+              final info = snapshot.data;
+              final label = info == null
+                  ? ''
+                  : '앱 버전 ${info.version}+${info.buildNumber}';
+              return Text(
+                label,
+                key: const ValueKey('app-version'),
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textHint,
+                ),
+              );
+            },
           ),
         ),
       ],

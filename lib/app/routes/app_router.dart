@@ -29,7 +29,7 @@ import '../../features/search/presentation/screens/search_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
 import 'route_names.dart';
 
-final _rootNavigatorKey = GlobalKey<NavigatorState>();
+final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Screens that call JWT-protected APIs (`POST /feeds`, `/chats/*`).
 const _protectedPrefixes = [
@@ -82,7 +82,7 @@ Uri? launchAppLink() {
 GoRouter createAppRouter({String? initialLocation}) {
   final tokens = sl<TokenStorage>();
   return GoRouter(
-    navigatorKey: _rootNavigatorKey,
+    navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation ?? RouteNames.splash,
     // Launched by an App Link: still start at the splash; FlatmateApp queues
     // the link and the splash opens it on top of home.
@@ -102,26 +102,26 @@ GoRouter createAppRouter({String? initialLocation}) {
     routes: [
       GoRoute(
         path: RouteNames.splash,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const SplashScreen(),
       ),
       GoRoute(
         path: RouteNames.login,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => LoginScreen(
           redirectTo: state.uri.queryParameters['from'],
         ),
       ),
       GoRoute(
         path: RouteNames.signUp,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => SignUpScreen(
           redirectTo: state.uri.queryParameters['from'],
         ),
       ),
       GoRoute(
         path: RouteNames.feedDetail,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
           final extra = state.extra;
           if (extra is FeedItem) {
@@ -134,7 +134,7 @@ GoRouter createAppRouter({String? initialLocation}) {
       ),
       GoRoute(
         path: RouteNames.feedDetailById,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
           final id = state.pathParameters['id']!;
           return FeedDetailPage(feedId: id);
@@ -142,7 +142,7 @@ GoRouter createAppRouter({String? initialLocation}) {
       ),
       GoRoute(
         path: RouteNames.shareFeed,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
           final id = state.pathParameters['id']!;
           return FeedDetailPage(feedId: id);
@@ -150,41 +150,41 @@ GoRouter createAppRouter({String? initialLocation}) {
       ),
       GoRoute(
         path: RouteNames.postCreateRealEstate,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) =>
             RealEstateCreateScreen(targetFeed: _editTarget(state)),
       ),
       GoRoute(
         path: RouteNames.postCreateJob,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) =>
             JobCreateScreen(targetFeed: _editTarget(state)),
       ),
       GoRoute(
         path: RouteNames.postCreateGeneral,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) =>
             GeneralCreateScreen(targetFeed: _editTarget(state)),
       ),
       GoRoute(
         path: RouteNames.postCreateCommunity,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) =>
             CommunityCreateScreen(targetFeed: _editTarget(state)),
       ),
       GoRoute(
         path: RouteNames.search,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const SearchScreen(),
       ),
       GoRoute(
         path: RouteNames.notices,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const NoticeListScreen(),
       ),
       GoRoute(
         path: RouteNames.noticeDetail,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         redirect: (context, state) =>
             state.extra is Notice ? null : RouteNames.notices,
         builder: (context, state) =>
@@ -192,36 +192,36 @@ GoRouter createAppRouter({String? initialLocation}) {
       ),
       GoRoute(
         path: RouteNames.noticeById,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => NoticeByIdPage(
           noticeId: int.tryParse(state.pathParameters['id']!) ?? 0,
         ),
       ),
       GoRoute(
         path: RouteNames.notifications,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const NotificationInboxScreen(),
       ),
       GoRoute(
         path: RouteNames.profileEdit,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const ProfileEditScreen(),
       ),
       GoRoute(
         path: RouteNames.blockedUsers,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const BlockedUsersScreen(),
       ),
       GoRoute(
         path: RouteNames.locationMapPicker,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => LocationMapPickerScreen(
           applySelection: state.uri.queryParameters['apply'] != 'false',
         ),
       ),
       GoRoute(
         path: RouteNames.chatRoom,
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
           final roomId = state.pathParameters['roomId']!;
           final extra = state.extra;

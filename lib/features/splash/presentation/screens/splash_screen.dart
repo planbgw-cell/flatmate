@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/config/app_config.dart';
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/routes/route_names.dart';
 import '../../../../core/auth/token_storage.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/push/push_controller.dart';
+import '../../../../core/update/app_update.dart';
+import '../../../../core/update/update_dialog.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -44,12 +47,17 @@ class _SplashScreenState extends State<SplashScreen>
   /// Waits for the session restore so the feed opens on the 대표 동네.
   Future<void> _bootstrap() async {
     final container = ProviderScope.containerOf(context, listen: false);
+    // Fail-open: a slow or failed version check must not block entry.
+    final updateFuture = AppUpdateChecker()
+        .check()
+        .timeout(AppUpdateChecker.timeout, onTimeout: () => null);
     await Future.wait([
       Future<void>.delayed(const Duration(milliseconds: 1700)),
       container
           .read(authProvider.future)
           .timeout(const Duration(seconds: 5))
           .then<void>((_) {}, onError: (Object _) {}),
+      updateFuture.then<void>((_) {}, onError: (Object _) {}),
     ]);
     if (!mounted) return;
     final signedIn = sl<TokenStorage>().hasSession;
@@ -61,6 +69,12 @@ class _SplashScreenState extends State<SplashScreen>
     final pushRoute =
         container.read(pushControllerProvider.notifier).takePendingRoute();
     if (pushRoute != null) context.push(pushRoute);
+    final prompt = await updateFuture;
+    final dialogContext = rootNavigatorKey.currentContext;
+    if (prompt == null || dialogContext == null || !dialogContext.mounted) {
+      return;
+    }
+    await showUpdateDialog(dialogContext, prompt);
   }
 
   @override
