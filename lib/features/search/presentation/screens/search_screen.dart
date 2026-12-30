@@ -79,7 +79,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           onChanged: _onChanged,
           onSubmitted: (_) => _submit(),
           decoration: InputDecoration(
-            hintText: '$dong 근처에서 검색',
+            hintText: '일반 글은 $dong 근처, 축제·공공은 전체에서 검색',
             hintStyle: AppTypography.bodyMedium,
             counterText: '',
             filled: true,

@@ -1194,6 +1194,88 @@ void main() {
     await DioFeedRepository(api).searchFeeds(query: '책상');
     expect(adapter.requests.last.queryParameters.containsKey('lat'), isFalse);
     expect(adapter.requests.last.queryParameters['page'], 1);
+    expect(
+      adapter.requests.last.queryParameters.keys,
+      isNot(contains('location_id')),
+    );
+    expect(
+      adapter.requests.last.queryParameters.keys,
+      isNot(contains('public_scope')),
+    );
+  });
+
+  test('searchFeeds parses 아차산 festival from 신촌 and 광장동 radius queries',
+      () async {
+    const festivalTitle = '[축제] 광진구 아차산 새해맞이 축제';
+    final festival = {
+      'id': 24173,
+      'feed_type': 'LOCAL_NEWS',
+      'status': 'PUBLISHED',
+      'title': festivalTitle,
+      'content': '서울특별시 광진구 아차산 일대 새해맞이 축제',
+      'source': 'TOUR_API',
+      'is_public_data': true,
+      'source_name': '한국관광공사',
+      'author_id': null,
+      'address': '서울특별시 광진구 워커힐로 127 (광장동)',
+      'lat': 37.5518970832,
+      'lng': 127.1012457289,
+      'extra_meta': {
+        'category': 'FESTIVAL',
+        'event_start_date': '2027-01-01',
+        'event_end_date': '2027-01-01',
+      },
+      'published_at': '2026-12-14T01:48:59.398255Z',
+      'created_at': '2026-12-14T01:48:58.765864Z',
+    };
+    const sinchon = LocationItem(
+      id: '1',
+      cityName: '서울',
+      districtName: '서대문구',
+      dongName: '신촌동',
+      latitude: 37.5595,
+      longitude: 126.9436,
+    );
+    const gwangjang = LocationItem(
+      id: '583',
+      cityName: '서울',
+      districtName: '광진구',
+      dongName: '광장동',
+      latitude: 37.5468565308969,
+      longitude: 127.10302571270961,
+    );
+
+    for (final dong in [sinchon, gwangjang]) {
+      final (api, adapter, _) = await _client(
+        (_) => (
+          200,
+          {
+            'total': 1,
+            'page': 1,
+            'limit': 20,
+            'items': [festival],
+          },
+        ),
+      );
+      final items = await DioFeedRepository(api).searchFeeds(
+        query: '아차산',
+        location: dong,
+        radiusKm: 3,
+      );
+      final query = adapter.requests.single.queryParameters;
+      expect(query['q'], '아차산');
+      expect(query['lat'], dong.latitude);
+      expect(query['lng'], dong.longitude);
+      expect(query['radius_m'], 3000);
+      expect(query.containsKey('location_id'), isFalse);
+      expect(query.containsKey('public_scope'), isFalse);
+      expect(items, hasLength(1));
+      expect(items.single.id, '24173');
+      expect(items.single.title, festivalTitle);
+      expect(items.single.category, FeedCategory.community);
+      expect(items.single.isFestival, isTrue);
+      expect(items.single.isPublicData, isTrue);
+    }
   });
 
   test('GET /feeds forwards sort (distance needs coordinates)', () async {

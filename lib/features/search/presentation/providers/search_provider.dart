@@ -40,7 +40,8 @@ final recentSearchesProvider =
 /// time the search screen opens.
 final searchQueryProvider = StateProvider.autoDispose<String>((ref) => '');
 
-/// `GET /feeds?q=` within the current dong radius, paged.
+/// `GET /feeds?q=` paged. Ordinary posts stay within the current dong
+/// radius; public data is not dropped by that radius while searching.
 class SearchResultsNotifier extends AsyncNotifier<FeedListState> {
   static const pageSize = 20;
 
@@ -71,7 +72,9 @@ class SearchResultsNotifier extends AsyncNotifier<FeedListState> {
   Future<void> loadMore() async {
     final current = state.value;
     if (current == null || !current.hasMore || current.isLoadingMore) return;
-    state = AsyncData(current.copyWith(isLoadingMore: true));
+    state = AsyncData(
+      current.copyWith(isLoadingMore: true, loadMoreFailed: false),
+    );
     try {
       final nextPage = current.page + 1;
       final more = await ref.read(feedRepositoryProvider).searchFeeds(
@@ -89,8 +92,11 @@ class SearchResultsNotifier extends AsyncNotifier<FeedListState> {
           hasMore: more.length >= pageSize,
         ),
       );
-    } catch (error, stack) {
-      state = AsyncError(error, stack);
+    } catch (_) {
+      // Keep the pages already on screen; the footer offers a retry.
+      state = AsyncData(
+        current.copyWith(isLoadingMore: false, loadMoreFailed: true),
+      );
     }
   }
 }

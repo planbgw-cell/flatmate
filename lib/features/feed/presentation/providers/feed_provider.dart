@@ -29,6 +29,7 @@ class FeedListState {
     required this.page,
     required this.hasMore,
     this.isLoadingMore = false,
+    this.loadMoreFailed = false,
   });
 
   final List<FeedItem> items;
@@ -36,17 +37,22 @@ class FeedListState {
   final bool hasMore;
   final bool isLoadingMore;
 
+  /// Search pagination failed; [items] from earlier pages are kept.
+  final bool loadMoreFailed;
+
   FeedListState copyWith({
     List<FeedItem>? items,
     int? page,
     bool? hasMore,
     bool? isLoadingMore,
+    bool? loadMoreFailed,
   }) {
     return FeedListState(
       items: items ?? this.items,
       page: page ?? this.page,
       hasMore: hasMore ?? this.hasMore,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      loadMoreFailed: loadMoreFailed ?? this.loadMoreFailed,
     );
   }
 }

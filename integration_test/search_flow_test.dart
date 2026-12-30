@@ -166,7 +166,10 @@ void main() {
 
     // 1) 돋보기 → dong hint → 디지털피아노 → results match the server.
     await _openSearch(tester);
-    expect(find.text('${here.dongName} 근처에서 검색'), findsOneWidget);
+    expect(
+      find.text('일반 글은 ${here.dongName} 근처, 축제·공공은 전체에서 검색'),
+      findsOneWidget,
+    );
     expect(find.text('최근 검색어가 없습니다.'), findsOneWidget);
     await _search(tester, _keyword);
     await _pumpUntil(tester, _inSearch(find.textContaining(title)));
@@ -185,7 +188,7 @@ void main() {
       for (final e in server.data!['items'] as List) (e as Map)['id'].toString(),
     ];
     expect(serverIds, contains(feedId));
-    _step('돋보기 → 힌트 "${here.dongName} 근처에서 검색" → "$_keyword" 검색 → '
+    _step('돋보기 → 힌트 "일반 글은 ${here.dongName} 근처, 축제·공공은 전체에서 검색" → "$_keyword" 검색 → '
         '결과 카드 노출 (서버 GET /feeds?q= ${serverIds.length}건)');
 
     // 2) Result card → detail → back to the results.

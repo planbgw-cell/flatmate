@@ -49,8 +49,13 @@ abstract class FeedRepository {
   /// 관심 추가/해제 (`POST` / `DELETE /feeds/{id}/like`).
   Future<LikeResult> toggleLike(String id, {required bool currentlyLiked});
 
-  /// `GET /feeds?q=`: title or body contains [query] (case-insensitive),
-  /// newest first within [radiusKm] of [location].
+  /// `GET /feeds?q=`: title, body, or address contains [query]
+  /// (case-insensitive), newest first.
+  ///
+  /// [location] + [radiusKm] still go out as `lat` / `lng` / `radius_m` so
+  /// ordinary posts stay nearby. Public data is not narrowed by that radius
+  /// while `q` is set. Do not send `location_id` or `public_scope`: those
+  /// re-apply a region filter to public data.
   Future<List<FeedItem>> searchFeeds({
     required String query,
     int page = 1,

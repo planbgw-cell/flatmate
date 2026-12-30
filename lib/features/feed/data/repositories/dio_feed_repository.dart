@@ -134,6 +134,9 @@ class DioFeedRepository implements FeedRepository {
     LocationItem? location,
     double radiusKm = 3,
   }) async {
+    // Radius stays for ordinary posts. Public hits ignore it while `q` is
+    // set, unless `location_id` or `public_scope` is also sent — so those
+    // keys are omitted here.
     final response = await _api.get<dynamic>(
       '/feeds',
       queryParameters: {

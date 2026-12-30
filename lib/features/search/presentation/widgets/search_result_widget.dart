@@ -9,6 +9,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../feed/presentation/feed_actions.dart';
 import '../../../feed/presentation/widgets/feed_card_item.dart';
+import '../../../location/presentation/providers/location_provider.dart';
 import '../providers/search_provider.dart';
 
 /// `GET /feeds?q=` results as feed cards (infinite scroll).
@@ -32,34 +33,72 @@ class SearchResultWidget extends ConsumerWidget {
       return const SkeletonCardList(count: 5);
     }
     if (data.items.isEmpty) {
+      final dong = ref.watch(currentLocationProvider).dongName;
+      final radiusKm = ref.watch(locationRadiusProvider);
+      final radiusLabel = radiusKm == radiusKm.roundToDouble()
+          ? '${radiusKm.toInt()}'
+          : '$radiusKm';
       return Padding(
-        padding: const EdgeInsets.only(top: 80),
-        child: Text(
-          '검색 결과가 없습니다.',
-          key: const ValueKey('search-empty'),
-          textAlign: TextAlign.center,
-          style: AppTypography.bodyMedium,
+        padding: const EdgeInsets.fromLTRB(24, 80, 24, 0),
+        child: Column(
+          children: [
+            const Text(
+              '검색 결과가 없습니다.',
+              key: ValueKey('search-empty'),
+              textAlign: TextAlign.center,
+              style: AppTypography.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '일반 글은 $dong 근처 ${radiusLabel}km, 축제·공공 정보는 반경 없이 검색했습니다.',
+              key: const ValueKey('search-empty-scope'),
+              textAlign: TextAlign.center,
+              style: AppTypography.bodyMedium,
+            ),
+          ],
         ),
       );
     }
 
     final items = data.items;
-    final showLoader = data.hasMore || data.isLoadingMore;
+    final showFooter =
+        data.hasMore || data.isLoadingMore || data.loadMoreFailed;
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         final metrics = notification.metrics;
-        if (metrics.pixels >= metrics.maxScrollExtent - 240) {
-          ref.read(searchResultsProvider.notifier).loadMore();
+        if (metrics.pixels < metrics.maxScrollExtent - 240) return false;
+        // After a failed page, wait for a new drag so the same fling does
+        // not hammer the next page. Tapping the footer also retries.
+        if (data.loadMoreFailed &&
+            (notification is! ScrollStartNotification ||
+                notification.dragDetails == null)) {
+          return false;
         }
+        ref.read(searchResultsProvider.notifier).loadMore();
         return false;
       },
       child: ListView.separated(
         key: const ValueKey('search-results'),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        itemCount: items.length + (showLoader ? 1 : 0),
+        itemCount: items.length + (showFooter ? 1 : 0),
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           if (index >= items.length) {
+            if (data.loadMoreFailed && !data.isLoadingMore) {
+              return Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: GestureDetector(
+                  key: const ValueKey('search-load-more-error'),
+                  onTap: () =>
+                      ref.read(searchResultsProvider.notifier).loadMore(),
+                  child: const Text(
+                    '더 불러오지 못했어요.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodyMedium,
+                  ),
+                ),
+              );
+            }
             return const Padding(
               padding: EdgeInsets.all(AppSpacing.lg),
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),

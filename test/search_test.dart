@@ -53,6 +53,52 @@ class _SearchFeeds extends MockFeedRepository {
   }
 }
 
+class _FailingSearch extends MockFeedRepository {
+  @override
+  Future<List<FeedItem>> searchFeeds({
+    required String query,
+    int page = 1,
+    int pageSize = 20,
+    LocationItem? location,
+    double radiusKm = 3,
+  }) async {
+    throw Exception('network');
+  }
+}
+
+class _PagingSearch extends MockFeedRepository {
+  final pages = <int>[];
+
+  @override
+  Future<List<FeedItem>> searchFeeds({
+    required String query,
+    int page = 1,
+    int pageSize = 20,
+    LocationItem? location,
+    double radiusKm = 3,
+  }) async {
+    pages.add(page);
+    if (page > 1) throw Exception('network');
+    return [
+      for (var i = 0; i < pageSize; i++)
+        FeedItem(
+          id: 'p$i',
+          title: '결과 $i',
+          neighborhood: '신촌동',
+          postedAt: DateTime(2026, 10, 23),
+          priceOrCondition: '나눔',
+          thumbnailUrl: '',
+          likeCount: 0,
+          chatCount: 0,
+          category: FeedCategory.market,
+          badges: const [],
+          isBumped: false,
+          authorId: '5',
+        ),
+    ];
+  }
+}
+
 void main() {
   group('SearchHistoryRepository', () {
     test('newest first; a repeated term moves to the front', () async {
@@ -108,7 +154,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('${kDefaultLocation.dongName} 근처에서 검색'),
+      find.text(
+        '일반 글은 ${kDefaultLocation.dongName} 근처, 축제·공공은 전체에서 검색',
+      ),
       findsOneWidget,
     );
     expect(find.text('최근 검색'), findsOneWidget);
@@ -138,6 +186,13 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(find.text('검색 결과가 없습니다.'), findsOneWidget);
+    expect(
+      find.text(
+        '일반 글은 ${kDefaultLocation.dongName} 근처 3km, 축제·공공 정보는 반경 없이 검색했습니다.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('검색하지 못했어요.'), findsNothing);
     expect(history.getRecentSearches(), ['없는검색어', '디지털피아노', '자전거']);
 
     // Back to 최근 검색: X removes one, 전체 삭제 (confirmed) clears all.
@@ -154,6 +209,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('최근 검색어가 없습니다.'), findsOneWidget);
     expect(history.getRecentSearches(), isEmpty);
+  });
+
+  testWidgets('first-page search failure shows an error, not the empty copy',
+      (tester) async {
+    final feeds = _FailingSearch();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          searchHistoryRepositoryProvider.overrideWithValue(await _history()),
+          feedRepositoryProvider.overrideWithValue(feeds),
+          currentUserIdProvider.overrideWithValue(null),
+        ],
+        child: const MaterialApp(home: SearchScreen()),
+      ),
+    );
+    await tester.enterText(find.byKey(const ValueKey('search-field')), '아차산');
+    await tester.tap(find.byKey(const ValueKey('search-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('검색하지 못했어요.'), findsOneWidget);
+    expect(find.text('검색 결과가 없습니다.'), findsNothing);
+    expect(find.byKey(const ValueKey('search-empty-scope')), findsNothing);
+  });
+
+  testWidgets('load-more failure keeps the first page of results',
+      (tester) async {
+    final feeds = _PagingSearch();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          searchHistoryRepositoryProvider.overrideWithValue(await _history()),
+          feedRepositoryProvider.overrideWithValue(feeds),
+          currentUserIdProvider.overrideWithValue(null),
+        ],
+        child: const MaterialApp(home: SearchScreen()),
+      ),
+    );
+    await tester.enterText(find.byKey(const ValueKey('search-field')), '결과');
+    await tester.tap(find.byKey(const ValueKey('search-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('결과 0'), findsOneWidget);
+
+    await tester.fling(
+      find.byKey(const ValueKey('search-results')),
+      const Offset(0, -4000),
+      2000,
+    );
+    await tester.pumpAndSettle();
+    expect(feeds.pages.first, 1);
+    expect(feeds.pages.where((page) => page == 2), isNotEmpty);
+    expect(feeds.pages.length, lessThan(5));
+    expect(find.text('더 불러오지 못했어요.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-results')), findsOneWidget);
+    expect(find.textContaining('결과 '), findsWidgets);
+    expect(find.text('검색하지 못했어요.'), findsNothing);
+    expect(find.text('검색 결과가 없습니다.'), findsNothing);
   });
 
   testWidgets('search button ignores a blank keyword', (tester) async {

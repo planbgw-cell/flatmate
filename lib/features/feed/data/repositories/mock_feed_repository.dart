@@ -198,7 +198,11 @@ class MockFeedRepository implements FeedRepository {
     final matches = _catalog()
         .where((item) => !item.id.contains('-p'))
         .where((item) => !_deleted.contains(item.id))
-        .where((item) => _withinRadius(item, location, radiusKm))
+        // Public data ignores the dong radius while a keyword is set.
+        .where(
+          (item) =>
+              item.isPublicData || _withinRadius(item, location, radiusKm),
+        )
         .where(
           (item) =>
               item.title.toLowerCase().contains(needle) ||
