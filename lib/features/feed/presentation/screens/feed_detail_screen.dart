@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/route_names.dart';
+import '../../../../core/common_widgets/share_arrow_icon.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -126,7 +127,7 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
           children: [
             ListTile(
               key: const ValueKey('menu-share'),
-              leading: const Icon(Icons.ios_share_rounded),
+              leading: const ShareArrowIcon(),
               title: const Text('공유하기'),
               onTap: () => Navigator.pop(context, 'share'),
             ),
@@ -410,7 +411,8 @@ class _FeedDetailScreenState extends ConsumerState<FeedDetailScreen> {
               actions: [
                 IconButton(
                   key: const ValueKey('detail-share'),
-                  icon: Icon(Icons.ios_share_rounded, color: iconColor),
+                  tooltip: '공유하기',
+                  icon: ShareArrowIcon(color: iconColor),
                   onPressed: () => shareFeed(context, ref, item),
                 ),
                 IconButton(

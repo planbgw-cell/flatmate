@@ -1,3 +1,4 @@
+import 'package:flatmate_app/core/common_widgets/share_arrow_icon.dart';
 import 'package:flatmate_app/features/feed/domain/models/feed_item.dart';
 import 'package:flatmate_app/features/feed/presentation/feed_share.dart';
 import 'package:flatmate_app/features/feed/presentation/screens/feed_detail_screen.dart';
@@ -119,6 +120,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.byTooltip('공유하기'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('detail-share')),
+          matching: find.byType(ShareArrowIcon),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.reply_rounded), findsWidgets);
+      expect(find.byIcon(Icons.ios_share_rounded), findsNothing);
+      expect(find.text('공유'), findsNothing);
+
       await tester.tap(find.byKey(const ValueKey('detail-share')));
       await tester.pumpAndSettle();
 
@@ -143,6 +156,13 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('detail-more')));
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('menu-share')),
+          matching: find.byType(ShareArrowIcon),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const ValueKey('menu-share')));
       await tester.pumpAndSettle();
 
@@ -171,6 +191,13 @@ void main() {
 
       await tester.tap(find.byKey(ValueKey('feed-more-${item.id}')));
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('feed-menu-share-${item.id}')),
+          matching: find.byType(ShareArrowIcon),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(ValueKey('feed-menu-share-${item.id}')));
       await tester.pumpAndSettle();
 

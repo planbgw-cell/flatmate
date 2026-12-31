@@ -2,7 +2,7 @@ name: flatmate_app
 description: "Flatmate — 자취방/단기임대 탐색 및 로컬 생활정보 앱"
 publish_to: "none"
 
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: ^3.13.3

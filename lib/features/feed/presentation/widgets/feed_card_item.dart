@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/common_widgets/badge_chip.dart';
+import '../../../../core/common_widgets/share_arrow_icon.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -184,7 +185,7 @@ class FeedCardItem extends ConsumerWidget {
                         ),
                         tooltip: '더보기',
                         icon: const Icon(
-                          Icons.more_vert,
+                          Icons.more_vert_rounded,
                           size: 20,
                           color: AppColors.textSecondary,
                         ),
@@ -197,7 +198,16 @@ class FeedCardItem extends ConsumerWidget {
                           PopupMenuItem(
                             key: ValueKey('feed-menu-share-${item.id}'),
                             value: 'share',
-                            child: const Text('공유하기'),
+                            child: const Row(
+                              children: [
+                                ShareArrowIcon(
+                                  size: 20,
+                                  color: AppColors.textSecondary,
+                                ),
+                                SizedBox(width: 8),
+                                Text('공유하기'),
+                              ],
+                            ),
                           ),
                         ],
                       ),
